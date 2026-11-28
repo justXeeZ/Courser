@@ -48,7 +48,7 @@ Inspect schema and interface definitions in code rather than duplicating field l
 ## 3. Immutable Persistence & Exchange Identifiers (Never Swap Out or Couple to `BRAND`)
 Keep display copy in `src/config/brand.ts` (`BRAND`) strictly decoupled from these identifiers so rebranding never wipes user storage or breaks imports:
 - **`localStorage` keys:**
-  - `COURSES_STORAGE_KEY = 'college_course_trees_catalog_v2'` (`src/lib/storage/localRepositories.ts`, `src/store/useCourseStore.tsx`)
+  - `USER_ROADMAPS_STORAGE_KEY = 'college_course_trees_catalog_v2'`; `COURSES_STORAGE_KEY` aliases it in `src/store/useCourseStore.tsx` (`src/lib/storage/localRepositories.ts`)
   - `PROGRESS_STORAGE_KEY = 'college_course_trees_progress_v1'` (`src/lib/storage/types.ts`, `src/store/useProgressStore.tsx`)
   - `THEME_STORAGE_KEY = 'college_course_trees_theme'` (`src/store/useThemeStore.tsx` and FOUC script in `index.html`)
 - **IndexedDB identifiers (`src/lib/fileStore.ts`):**

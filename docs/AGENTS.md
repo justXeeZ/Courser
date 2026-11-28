@@ -27,6 +27,10 @@ Read only the document that matches your task:
 | UI, theming, layout, reusable components, copy tone, accessibility, or new pages | [`DESIGN.md`](./DESIGN.md) |
 | Data schemas, IDs, progress math, file validation/GC, storage keys, import/export, or non-goals | [`DATA_MODEL.md`](./DATA_MODEL.md) |
 | Adding, renaming, or removing a feature, schema field, resource kind, route, or UI label | [`CHANGE_PROTOCOL.md`](./CHANGE_PROTOCOL.md) |
+| Adding or updating a bundled course authoring example or seed-course guide | [`CONTRIBUTING_COURSES.md`](./CONTRIBUTING_COURSES.md) |
+| Reviewing notable completed or changed behavior | [`CHANGELOG.md`](./CHANGELOG.md) |
 | Resolving known inconsistencies and open design questions | [`ISSUES.md`](./ISSUES.md) |
+| Reviewing the documentation index or its reconciliation record | [`SPEC.md`](./SPEC.md), [`DOCS_RECONCILIATION.md`](./DOCS_RECONCILIATION.md) |
 
 **Do not read the other docs unless the task needs them.**
+**Exception:** Audits, large refactors spanning multiple routing areas, and documentation-maintenance tasks may require reading multiple docs to reconcile the repository as a whole.

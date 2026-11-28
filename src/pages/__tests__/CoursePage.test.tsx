@@ -285,6 +285,7 @@ describe('CoursePage integration', () => {
     const dialog = screen.getByRole('dialog', { name: 'Midterm Checkpoint' });
     expect(within(dialog).getByRole('heading', { name: 'Midterm Checkpoint' })).toBeInTheDocument();
     expect(within(dialog).getByTestId('supplement-position-tag')).toHaveTextContent('S1');
+    expect(within(dialog).queryByText('Supplement')).not.toBeInTheDocument();
     expect(within(dialog).getByText('30/11/2026')).toBeInTheDocument();
     expect(within(dialog).getByText('25% of Grade')).toBeInTheDocument();
     expect(within(dialog).getByText('Hall B-204')).toBeInTheDocument();
@@ -292,5 +293,36 @@ describe('CoursePage integration', () => {
 
     fireEvent.click(within(dialog).getByRole('tab', { name: 'Notes' }));
     expect(within(dialog).getByText(/Click this Teal spine supplement/i)).toBeInTheDocument();
+  });
+
+  it('uses Info icon in Informational pill for non-trackable supplements and omits Supplement pill', () => {
+    renderCoursePage('/course/demo201-feature-showcase?supplement=demo201-ch1-s1-syllabus-reference-card');
+
+    const dialog = screen.getByRole('dialog', { name: 'Syllabus Reference Card' });
+    expect(within(dialog).queryByText('Supplement')).not.toBeInTheDocument();
+    const infoPill = within(dialog).getByText('Informational').closest('span')!;
+    expect(infoPill.querySelector('svg.lucide-info')).not.toBeNull();
+    expect(infoPill.querySelector('svg.lucide-sparkles')).toBeNull();
+
+    // Informational supplement connects last lesson of Ch1 to Ch2 overview
+    expect(
+      within(dialog).getByRole('button', { name: 'Auto-Balanced Placement Example' })
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: '2. Six-Lesson Deep Dive' }));
+    expect(
+      screen.getByRole('dialog', { name: '2. Six-Lesson Deep Dive' })
+    ).toBeInTheDocument();
+  });
+
+  it('navigates from spine parent supplement to its child supplement and previous lesson', () => {
+    renderCoursePage('/course/demo201-feature-showcase?supplement=demo201-s1-midterm-checkpoint');
+
+    const dialog = screen.getByRole('dialog', { name: 'Midterm Checkpoint' });
+    expect(
+      within(dialog).getByRole('button', { name: 'Midterm Practice & Synthesis' })
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Office Hours Prep' }));
+    expect(screen.getByRole('dialog', { name: 'Office Hours Prep' })).toBeInTheDocument();
   });
 });

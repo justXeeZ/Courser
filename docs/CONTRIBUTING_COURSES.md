@@ -69,41 +69,32 @@ export const math201LinearAlgebra: CourseTree = {
 ```
 
 ### Schema Rules & Options
-- **`department`**: Required string (min 2 chars) in `CourseTreeSchema` (lenient `.course.json` import defaults omitted/blank values to `'Preparatory'`). Kept visible in the editor, course header, search modal, and homepage catalog grouping.
-- **`year` & `semester`**: Optional structured fields (`year`: integer `1..10`, `semester`: `1 | 2`). Omit either or both when unscheduled.
-- **Direct milestone chapters (`lessons: []`)**: A chapter with zero sub-lessons (and zero chapter child supplements) is treated as a single trackable item (`1` item in progress fractions) and supports optional `notes`, `prerequisites`, and `resources`.
-- **Supplements (`supplements`)**: Optional Teal-accented nodes can be placed on the spine (`course.supplements[]` with `afterChapterOrder` and optional `children`), under a chapter (`chapter.supplements[]`), or under a lesson (`lesson.supplements[]` with `side: 'left' | 'right' | 'up' | 'down'`). They support `notes`, `weekRange`, `prerequisites`, `resources`, typed `customFields` (`text | link | badge | date`, with `DD/MM/YYYY` dates), and `trackable?: boolean` (`false` for informational-only supplements).
-- **ID uniqueness & prerequisites**: All chapter (`<coursePrefix>-ch<order>-<slug>`), lesson (`<coursePrefix>-ch<chapterOrder>-l<lessonOrder>-<slug>`), and supplement (`-s<order>-`, `-s<p>-s<c>-`, `-ch<c>-s<n>-`, `-ch<c>-l<l>-s<n>-`) `id` values share a single uniqueness namespace per course and must start with `<coursePrefix>-` (lowercase alphanumeric characters of `code`, e.g. `math201-`). Chapters, lessons, and supplements can declare `prerequisites` referencing any item ID in the same course (no self-references).
-- **Week ranges (`weekRange`)**: Format as `'Week 1'` or `'Week 1-3'` (ASCII hyphen `-`).
-- **Materials (`LessonResource`)**: Each resource must provide **exactly one** of `url` (`http(s)://`), `file` (`StoredFileRef`), or `assessment` (`AssessmentData`), and may optionally set `recommended: true` to pin the material into the purple `1.5px dashed` **Recommended** container at the top of the list. External `https://` URLs open in the sandboxed in-app webpage viewer (`allow-scripts allow-forms allow-popups`, `referrerPolicy="no-referrer"`), while `http://` URLs route to the safe new-tab fallback card.
+Use the following invariant summaries while authoring; [`DATA_MODEL.md`](./DATA_MODEL.md) is the owner for complete schema and invariant definitions:
+- `department` is required in strict course data; optional `year` and `semester` use `1..10` and `1 | 2`.
+- Direct milestone chapters use `lessons: []`; supplements use the code's spine, chapter, or lesson placement and `trackable` rules.
+- Chapter, sub-lesson, and supplement IDs share one course namespace; prerequisites must reference a distinct item in the same course.
+- Resources use exactly one payload (`url`, `file`, or `assessment`) and belong to the resource kinds listed in the example above.
+- See [`DATA_MODEL.md`](./DATA_MODEL.md) for ID derivation, upload validation, assessments, import/export envelopes, and IndexedDB/storage identifiers.
 
 ## 2. Register the Course
-Import and add it to `COURSES` in `src/data/courses/index.ts` alongside the bundled seed courses (`guide101QuickStart` and `demo201FeatureShowcase`):
+Register it in `src/data/courses/index.ts` alongside the bundled seed courses (`guide101QuickStart` and `demo201FeatureShowcase`). The current registration is:
 
 ```ts
 import { demo201FeatureShowcase } from '@/data/courses/demo201-feature-showcase';
 import { guide101QuickStart } from '@/data/courses/guide101-quick-start';
-import { math201LinearAlgebra } from '@/data/courses/math201-linear-algebra';
 
 export const COURSES: CourseTree[] = [
   guide101QuickStart,
   demo201FeatureShowcase,
-  math201LinearAlgebra,
 ].map(parseCourseTree);
 ```
 
+When adding the example course above, also import `math201LinearAlgebra` and append it to `COURSES`.
+
 ## 3. Uploaded Materials, Interactive Assessments & Import/Export
-- **Uploaded materials (IndexedDB) & Native Viewer**: In the Course Editor, materials can link to an external URL, upload a local file stored in IndexedDB (`college_course_trees`, object store `files`), or define an interactive exam/assignment (when `exam` or `assignment` kind is chosen).
-  - **No file size cap** is enforced.
-  - Light validation auto-suggests a `kind` from the filename and shows a non-blocking warning if a file's extension doesn't match typical extensions for the selected `kind` (e.g., `slides` → `.pdf`, `.ppt`, `.pptx`; `video` → `.mp4`, `.webm`; `audio` → `.mp3`, `.wav`, `.m4a`, `.ogg`; `document` → `.pdf`, `.doc`, `.docx`, `.txt`, `.md`, `.epub`; `lab` → `.pdf`, `.zip`, `.ipynb`, code, or video).
-  - Empty files (`0` bytes) and dangerous/executable or scriptable extensions (`.exe`, `.bat`, `.sh`, `.msi`, `.dll`, `.cmd`, `.ps1`, `.html`, `.svg`, etc.) are rejected.
-  - Uploaded files and embeddable links (Google Drive/Docs/Slides/Sheets, OneDrive/SharePoint, YouTube, Vimeo) open inside the in-app `MaterialViewerModal`.
-- **Interactive Exams & Assignments**:
-  - Build exams (`mode: 'exam'`) and assignments (`mode: 'assignment'`) visually in the editor or import/export `.assessment.json` files supporting KaTeX LaTeX math and text/image question headers.
-- **Course Import & Export**:
-  - Click **Export Course** in any course header to download `<slug>.course.json` (`format: "college-course-tree"`, `version: 1`), optionally embedding IndexedDB file attachments as base64.
-  - Click **Import Course** on `/editor/new` to load a `.course.json` envelope or bare `CourseTree` object (slug conflicts are automatically resolved with `-2`, `-3`, etc.).
-  - Visit **`/docs/data-formats`** in the app for the complete schema reference, copyable JSON examples, and LLM authoring prompts.
+- **In the editor:** add an external URL, upload a local file, or create an interactive exam/assignment for `exam` / `assignment` resources. Upload validation and viewer behavior are summarized in [`DATA_MODEL.md`](./DATA_MODEL.md).
+- **Assessments:** build `exam` or `assignment` modes with the visual editor, or import/export `.assessment.json`. Use the `/docs/data-formats` page for the complete envelope and question examples.
+- **Courses:** use **Export Course** to download `<slug>.course.json`, and **Import Course** on `/editor/new` for an envelope or bare `CourseTree`. The immutable format and size limits are owned by [`DATA_MODEL.md`](./DATA_MODEL.md).
 
 ## 4. Validate Before Committing
 Run the automated checks to verify schema compliance, unique IDs, valid prerequisite links, and zero SVG node overlaps:

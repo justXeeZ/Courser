@@ -43,6 +43,12 @@ export function isSupplementTrackable(node: Supplement): boolean {
   return node.trackable !== false;
 }
 
+export function getCourseItemTitle(item: CourseItem): string {
+  if (item.kind === 'lesson') return item.lesson.title;
+  if (item.kind === 'chapter') return item.chapter.title;
+  return item.node.title;
+}
+
 export function getOrderedSpineEntries(course: CourseTree): OrderedSpineEntry[] {
   const orderedChapters = [...course.chapters].sort((a, b) => a.order - b.order);
   const spineNodes = course.supplements ?? [];
@@ -70,7 +76,11 @@ export function getOrderedSpineEntries(course: CourseTree): OrderedSpineEntry[] 
   return entries;
 }
 
-function collectAllCourseItems(course: CourseTree, trackableOnly: boolean): CourseItem[] {
+function collectAllCourseItems(
+  course: CourseTree,
+  trackableOnly: boolean,
+  includeParentChapters = false
+): CourseItem[] {
   const items: CourseItem[] = [];
   let index = 0;
   const spineEntries = getOrderedSpineEntries(course);
@@ -82,6 +92,10 @@ function collectAllCourseItems(course: CourseTree, trackableOnly: boolean): Cour
         items.push({ kind: 'chapter', id: chapter.id, chapter, index });
         index += 1;
       } else {
+        if (includeParentChapters && !trackableOnly) {
+          items.push({ kind: 'chapter', id: chapter.id, chapter, index });
+          index += 1;
+        }
         chapter.lessons.forEach((lesson, lIdx) => {
           items.push({ kind: 'lesson', id: lesson.id, chapter, lesson, index });
           index += 1;
@@ -167,6 +181,14 @@ function collectAllCourseItems(course: CourseTree, trackableOnly: boolean): Cour
 
 export function getTrackableItems(course: CourseTree): CourseItem[] {
   return collectAllCourseItems(course, true);
+}
+
+/**
+ * Returns every navigable course item (parent & leaf chapters, sub-lessons,
+ * and trackable/informational supplements) in top-to-bottom spine order.
+ */
+export function getOrderedCourseItems(course: CourseTree): CourseItem[] {
+  return collectAllCourseItems(course, false, true);
 }
 
 export function findCourseItem(course: CourseTree, id: string): CourseItem | undefined {

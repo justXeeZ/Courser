@@ -14,9 +14,7 @@ import {
 } from '@/components/CourseTreeCanvas';
 import { ChecklistView } from '@/components/ChecklistView';
 import { QuickStatusPill } from '@/components/QuickStatusPill';
-import { LessonDrawer } from '@/components/LessonDrawer';
-import { ChapterDrawer } from '@/components/ChapterDrawer';
-import { SupplementDrawer } from '@/components/SupplementDrawer';
+import { CourseItemDrawer } from '@/components/CourseItemDrawer';
 import { ExportCourseDialog } from '@/components/ExportCourseDialog';
 import { ProgressBackupDialog } from '@/components/ProgressBackupDialog';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -138,10 +136,6 @@ export function CoursePage() {
         ? findCourseItem(course, requestedSupplementId)
         : undefined;
 
-  const activeLessonEntry = resolvedItem?.kind === 'lesson' ? resolvedItem : undefined;
-  const activeChapterEntry = resolvedItem?.kind === 'chapter' ? resolvedItem : undefined;
-  const activeSupplementEntry = resolvedItem?.kind === 'supplement' ? resolvedItem : undefined;
-
   const openItem = (itemId: string) => {
     if (hasSubModalOpen) return;
     setContextMenu(null);
@@ -228,9 +222,9 @@ export function CoursePage() {
           <CourseTreeCanvas
             layout={layout}
             statuses={statuses}
-            activeLessonId={activeLessonEntry?.lesson.id ?? null}
-            activeChapterId={activeChapterEntry?.chapter.id ?? null}
-            activeSupplementId={activeSupplementEntry?.id ?? null}
+            activeLessonId={resolvedItem?.kind === 'lesson' ? resolvedItem.lesson.id : null}
+            activeChapterId={resolvedItem?.kind === 'chapter' ? resolvedItem.chapter.id : null}
+            activeSupplementId={resolvedItem?.kind === 'supplement' ? resolvedItem.id : null}
             statusFilter={statusFilter}
             svgRef={svgRef}
             onSelectLesson={openItem}
@@ -287,69 +281,17 @@ export function CoursePage() {
         />
       )}
 
-      {/* 600px Slide-Over Lesson Drawer */}
-      {activeLessonEntry && (
-        <LessonDrawer
+      {/* 600px Slide-Over Item Overview Drawer */}
+      {resolvedItem && (
+        <CourseItemDrawer
           course={course}
-          chapter={activeLessonEntry.chapter}
-          lesson={activeLessonEntry.lesson}
-          status={getLessonStatus(course.slug, activeLessonEntry.lesson.id)}
+          item={resolvedItem}
+          status={getLessonStatus(course.slug, resolvedItem.id)}
           statuses={statuses}
           courseSlug={course.slug}
           onChangeStatus={(next) => {
             if (!hasSubModalOpen) {
-              setLessonStatus(course.slug, activeLessonEntry.lesson.id, next);
-            }
-          }}
-          onSelectItem={openItem}
-          onOpenMaterialViewer={(resource) => setActiveViewerMaterial(resource)}
-          onOpenAssessment={(resource) =>
-            setActiveAssessmentMaterial({
-              itemId: activeLessonEntry.lesson.id,
-              resource,
-            })
-          }
-          onClose={closeDrawer}
-        />
-      )}
-
-      {/* 600px Slide-Over Chapter Overview Drawer */}
-      {activeChapterEntry && (
-        <ChapterDrawer
-          course={course}
-          chapter={activeChapterEntry.chapter}
-          status={getLessonStatus(course.slug, activeChapterEntry.chapter.id)}
-          statuses={statuses}
-          courseSlug={course.slug}
-          onChangeStatus={(next) => {
-            if (!hasSubModalOpen) {
-              setLessonStatus(course.slug, activeChapterEntry.chapter.id, next);
-            }
-          }}
-          onSelectItem={openItem}
-          onToggleLessonDone={(lessonId) => toggleDone(course.slug, lessonId)}
-          onOpenMaterialViewer={(resource) => setActiveViewerMaterial(resource)}
-          onOpenAssessment={(resource) =>
-            setActiveAssessmentMaterial({
-              itemId: activeChapterEntry.chapter.id,
-              resource,
-            })
-          }
-          onClose={closeDrawer}
-        />
-      )}
-
-      {/* 600px Slide-Over Supplement Drawer */}
-      {activeSupplementEntry && (
-        <SupplementDrawer
-          course={course}
-          entry={activeSupplementEntry}
-          status={getLessonStatus(course.slug, activeSupplementEntry.id)}
-          statuses={statuses}
-          courseSlug={course.slug}
-          onChangeStatus={(next) => {
-            if (!hasSubModalOpen) {
-              setLessonStatus(course.slug, activeSupplementEntry.id, next);
+              setLessonStatus(course.slug, resolvedItem.id, next);
             }
           }}
           onSelectItem={openItem}
@@ -357,7 +299,7 @@ export function CoursePage() {
           onOpenMaterialViewer={(resource) => setActiveViewerMaterial(resource)}
           onOpenAssessment={(resource) =>
             setActiveAssessmentMaterial({
-              itemId: activeSupplementEntry.id,
+              itemId: resolvedItem.id,
               resource,
             })
           }

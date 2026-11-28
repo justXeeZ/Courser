@@ -3,10 +3,23 @@
 All notable user-visible changes to **Courser** (formerly College Course Trees) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions prior to a formal release are grouped chronologically from the project's git history.
+Version headings use a numeric Semantic Versioning-style identifier (`[MAJOR.MINOR.PATCH]`) in newest-first order. A lettered patch suffix such as `.a-z` identifies a follow-up entry under the same patch release; Do not append dates to versions.
+
+## [1.4.1.a]
+
+### Changed
+- Reconciled the documentation set under `docs/`: standardized folder references, completed both documentation maps, clarified changelog and handoff rules, deduplicated schema guidance, and corrected seed-course, theme-token, and issue-status documentation. No app behavior changed.
 
 ## [1.4.1]
 
 ### Changed
+- **Course Overview Drawer (`CourseItemDrawer`, `RecommendedPrerequisites`, `DrawerNavFooter`, `DrawerChildList`, `useDrawerNavigation`)**:
+  - Consolidated `ChapterDrawer`, `LessonDrawer`, and `SupplementDrawer` into a single reusable `CourseItemDrawer` component driven by a unified item descriptor for chapters (parent & leaf), sub-lessons, spine parent supplements, and child/leaf supplements, simplifying `CoursePage` to render one shared drawer.
+  - Consolidated prerequisite chips into reusable `RecommendedPrerequisites`, styling neutral prerequisite pills with the referenced item's own accent outline (`--tag-amber-border`, `--tag-peach-border`, `--tag-teal-border`) and matching accent background on hover (`--tag-*-bg` / `--tag-*-text`).
+  - Removed the redundant `"Supplement"` pill from supplement overviews and replaced `Sparkles` with the `Info` icon inside the `"Informational"` badge for non-trackable supplements.
+  - Added `getOrderedCourseItems`, `useDrawerNavigation`, and `DrawerNavFooter` so Prev/Next navigation buttons and `ArrowLeft`/`ArrowRight` shortcuts across all course items traverse every spine node top-to-bottom (parent and leaf chapters, sub-lessons, and all trackable/informational parent and child supplements).
+  - Extracted reusable `DrawerChildList` so sub-lesson and child supplement lists share `ChecklistView`'s card/hover surface tokens (`--surface-1`, `--surface-hover`, `--border-subtle`) in light and dark mode, and use the `Info` icon for non-trackable child supplements.
+  - Removed the `"Custom Fields"` section title and bordered boxes from custom fields in `CourseItemDrawer`, rendering them with their type icons directly below the item summary as a borderless description extension where hovering a custom link underlines only the entry title and URL.
 - **Course Editor (`CourseEditorPage`, `EditorStickyBar`, `EditorCardHeader`, `CustomFieldsEditor`, `MaterialsEditor`, `ResourceKindSelect`)**:
   - Unified chapter, sub-lesson, and supplement headers under shared `EditorCardHeader` (`primary` and `nested` levels) with semantic `--surface-editor-header` (`#f7f5f0` Light / `#1b2436` Dark) background contrast, fixed sticky header height measurement on spine supplements and sub-lessons so child supplement headers stack flush without gaps, and added accent hover borders to dashed `"Add Sub-Lesson"` and `"Add Child Supplement"` buttons.
   - Replaced the redundant `ResourceBadge` + plain select in `MaterialsEditor` with a single tag-colored `ResourceKindSelect`, improved mobile row layout (`[Category][Title][Toolbar]` and `[Link/Upload][URL / Choose File]`), and switched material/chapter focus borders from blue to each node's `--border-focus` accent.
@@ -17,7 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Navbar & Homepage Hero (`Navbar`, `CatalogPage`)**:
   - Kept the `Navbar` search trigger icon-only below `md:` to prevent medium-screen link overlap, added a Light-mode text gradient to the `CatalogPage` hero heading (`from-stone-900 to-violet-700`), matched the Light-mode hero background to `bg-[var(--surface-1)]`, and added a subtle violet gradient to the Dark-mode hero background.
 
-## [1.4.0] - 2026-11-24
+## [1.4.0]
 
 ### Changed
 - **Renamed Custom Nodes to Supplements**: Completely replaced "Custom Node" / `customNodes` across UI copy, schema/JSON keys (`supplements`, `-s<order>-` IDs, `S1` tags, `?supplement=<id>`), `SupplementDrawer`, `SupplementEditorCard`, seed courses, `DataFormatsPage`, and documentation.
@@ -28,14 +41,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Syllabus Checklist (`ChecklistView`)**: Matched Light-mode `--surface-chapter-header` to `--surface-1`, removed the redundant `"Supplement"` pill, capitalized `"n Materials"`, and colored `"n Materials"` and `"Week x"` pills with each entry's accent tokens (Amber/Peach/Teal).
 - **Course Tree & Drawer (`CourseTreeCanvas`, `SupplementDrawer`)**: Added Dark-mode `--svg-node-stroke` (`#cbd5e1`, 11.1:1 contrast vs `#121926`) while keeping Light mode `#000000`, and styled Supplement custom fields like Material rows with `ExternalLink`, `Calendar`, `Tag`, and `AlignLeft` icons.
 
-## [1.3.0] - 2026-11-24
+## [1.3.0]
 
 ### Added
 - **Custom Nodes**: Added a new Teal-accented node type (`CustomNode` / `SpineCustomNode`) that can be placed on the spine (`afterChapterOrder`, with optional child custom nodes), under a chapter, or under a lesson (`left`, `right`, `up`, `down`, with inward horizontal directions constrained/coerced outward to avoid spine collisions).
 - **Custom Fields & Trackable Toggle**: Custom nodes support typed `customFields` (`text`, `link`, `badge`, `date`), materials, prerequisites, study notes, and an optional `trackable: false` informational-only mode (dashed SVG border, `Info` badge, excluded from progress %).
 - **Full App Integration**: Added `CustomNodeDrawer` (`?node=<id>`), `CustomNodeEditorCard`, interleaved spine & sub-node layout in `layoutTree.ts` and `CourseTreeCanvas.tsx`, `ChecklistView`, `SearchModal`, `PrerequisitePicker`, `.course.json` import/export (v1 compatible), `DataFormatsPage` + LLM prompt, and showcases in `GUIDE101` and `DEMO201`.
 
-## [1.2.0] - 2026-11-24
+## [1.2.0]
 
 ### Changed
 - Homepage catalog (`CourseCard`): moved Edit, Delete, and Bookmark controls inside the card's top content row on both mobile and desktop so they no longer eat into the title, stats, or progress bar width.
