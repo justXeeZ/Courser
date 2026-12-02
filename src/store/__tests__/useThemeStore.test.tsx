@@ -1,7 +1,8 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { THEME_STORAGE_KEY, ThemeProvider, useTheme } from '@/store/useThemeStore';
+import { ThemeProvider } from '@/store/ThemeProvider';
+import { THEME_STORAGE_KEY, useTheme } from '@/store/useThemeStore';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <ThemeProvider>{children}</ThemeProvider>

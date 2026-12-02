@@ -5,38 +5,17 @@ import { LessonEditorCard } from '@/components/editor/LessonEditorCard';
 import { MaterialsEditor } from '@/components/editor/MaterialsEditor';
 import { PrerequisitePicker } from '@/components/editor/PrerequisitePicker';
 import { SupplementEditorCard } from '@/components/editor/SupplementEditorCard';
+import { FormField } from '@/components/ui/FormField';
+import { fieldInputClass } from '@/components/ui/formFieldStyles';
+import { useMeasuredHeight } from '@/hooks/useMeasuredHeight';
 import { useStickyHeader } from '@/hooks/useStickyHeader';
 import {
   deriveChapterSupplementId,
   formatChapterPositionTag,
   formatChapterSupplementTag,
 } from '@/lib/courseIds';
+import { formatWeekRangeBounds, parseWeekRangeBounds } from '@/lib/weekRange';
 import type { Chapter, SpineSupplement, SubLesson, Supplement } from '@/types/course';
-
-export function parseWeekRangeBounds(weekRange?: string): { from: string; to: string } {
-  if (!weekRange) return { from: '', to: '' };
-  const match = weekRange.trim().match(/^Weeks?\s+([1-9]\d*)(?:\s*[-–]\s*([1-9]\d*))?$/i);
-  if (!match) return { from: '', to: '' };
-  return {
-    from: match[1] ?? '',
-    to: match[2] ?? '',
-  };
-}
-
-export function formatWeekRangeBounds(fromStr: string, toStr: string): string | undefined {
-  const fromTrim = fromStr.trim();
-  if (!fromTrim || !/^[1-9]\d*$/.test(fromTrim)) return undefined;
-  const fromNum = Number(fromTrim);
-  const toTrim = toStr.trim();
-  if (!toTrim || !/^[1-9]\d*$/.test(toTrim)) {
-    return `Week ${fromNum}`;
-  }
-  const toNum = Number(toTrim);
-  if (toNum === fromNum) {
-    return `Week ${fromNum}`;
-  }
-  return `Week ${fromNum}-${toNum}`;
-}
 
 interface ChapterEditorCardProps {
   chapter: Chapter;
@@ -66,15 +45,15 @@ interface ChapterEditorCardProps {
   onRemoveLesson: (lessonIndex: number) => void;
   onToggleLessonPrerequisite: (lessonIndex: number, prereqId: string) => void;
   onAddChapterSupplement?: () => void;
-  onUpdateChapterSupplement?: (cnIdx: number, updater: (cn: Supplement) => Supplement) => void;
-  onRemoveChapterSupplement?: (cnIdx: number) => void;
+  onUpdateChapterSupplement?: (supIdx: number, updater: (sup: Supplement) => Supplement) => void;
+  onRemoveChapterSupplement?: (supIdx: number) => void;
   onAddLessonSupplement?: (lessonIdx: number) => void;
   onUpdateLessonSupplement?: (
     lessonIdx: number,
-    cnIdx: number,
-    updater: (cn: Supplement) => Supplement
+    supIdx: number,
+    updater: (sup: Supplement) => Supplement
   ) => void;
-  onRemoveLessonSupplement?: (lessonIdx: number, cnIdx: number) => void;
+  onRemoveLessonSupplement?: (lessonIdx: number, supIdx: number) => void;
 }
 
 export function ChapterEditorCard({
@@ -121,45 +100,26 @@ export function ChapterEditorCard({
   const titleError = fieldErrors?.[titleErrorKey];
   const descriptionError = fieldErrors?.[descriptionErrorKey];
 
-  const [weekFrom, setWeekFrom] = useState<string>(() => parseWeekRangeBounds(chapter.weekRange).from);
-  const [weekTo, setWeekTo] = useState<string>(() => parseWeekRangeBounds(chapter.weekRange).to);
-  const [chapterHeaderHeight, setChapterHeaderHeight] = useState<number>(48);
+  const [{ from: weekFrom, to: weekTo }, setWeekBounds] = useState<{
+    from: string;
+    to: string;
+  }>(() => parseWeekRangeBounds(chapter.weekRange));
   const { headerRef, isStuck } = useStickyHeader(isExpanded, 120);
+  const chapterHeaderHeight = useMeasuredHeight(
+    headerRef,
+    [isExpanded, chapter.title, chapterResourceCount, chapter.lessons.length],
+    48
+  );
   const titleId = useId();
   const descriptionId = useId();
   const notesId = useId();
 
   useEffect(() => {
-    const el = headerRef.current;
-    if (!el) return;
-
-    const measureHeader = () => {
-      const h = el.offsetHeight;
-      if (h > 0) {
-        setChapterHeaderHeight(h);
-      }
-    };
-
-    measureHeader();
-
-    if (typeof ResizeObserver === 'function') {
-      const observer = new ResizeObserver(measureHeader);
-      observer.observe(el);
-      return () => observer.disconnect();
-    }
-  }, [isExpanded, chapter.title, chapterResourceCount, chapter.lessons.length]);
-
-  useEffect(() => {
     const parsed = parseWeekRangeBounds(chapter.weekRange);
-    setWeekFrom((prevFrom) => {
-      const currentFormatted = formatWeekRangeBounds(prevFrom, weekTo);
-      if (currentFormatted === chapter.weekRange) return prevFrom;
-      return parsed.from;
-    });
-    setWeekTo((prevTo) => {
-      const currentFormatted = formatWeekRangeBounds(weekFrom, prevTo);
-      if (currentFormatted === chapter.weekRange) return prevTo;
-      return parsed.to;
+    setWeekBounds((prev) => {
+      const currentFormatted = formatWeekRangeBounds(prev.from, prev.to);
+      if (currentFormatted === chapter.weekRange) return prev;
+      return parsed;
     });
   }, [chapter.id, chapter.weekRange]);
 
@@ -173,7 +133,7 @@ export function ChapterEditorCard({
             'calc(var(--editor-chapter-sticky-top, 120px) + var(--editor-chapter-header-height, 48px))',
         } as React.CSSProperties
       }
-      className="editor-entry-amber scroll-mt-[var(--editor-chapter-sticky-top,120px)] rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-700/80 dark:bg-[#121926]"
+      className="editor-entry-amber scroll-mt-[var(--editor-chapter-sticky-top,120px)] rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] shadow-xs"
     >
       {/* Compact Sticky Chapter Header Row (NO overflow-hidden on outer container!) */}
       <EditorCardHeader
@@ -230,10 +190,12 @@ export function ChapterEditorCard({
       {isExpanded && (
       <div className="space-y-4 rounded-b-lg p-4">
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <div className="sm:col-span-2">
-            <label htmlFor={titleId} className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-              Chapter Title *
-            </label>
+          <FormField
+            label="Chapter Title *"
+            htmlFor={titleId}
+            error={titleError}
+            className="sm:col-span-2"
+          >
             <input
               id={titleId}
               type="text"
@@ -246,21 +208,16 @@ export function ChapterEditorCard({
               aria-invalid={Boolean(titleError)}
               data-error-key={titleErrorKey}
               data-field-error={titleError ? 'true' : undefined}
-              className={`w-full rounded-md border bg-[var(--surface-inset)] px-2.5 py-1.5 text-sm font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none ${
-                titleError
-                  ? 'border-[var(--status-danger-border)] ring-1 ring-[var(--status-danger-border)]/30'
-                  : 'border-[var(--border-strong)]'
-              }`}
+              className={fieldInputClass({
+                hasError: Boolean(titleError),
+                size: 'sm',
+                className: 'font-semibold',
+              })}
             />
-            {titleError && (
-              <p role="alert" className="mt-1 text-[11px] text-red-600 dark:text-red-400">
-                {titleError}
-              </p>
-            )}
-          </div>
+          </FormField>
 
           <div>
-            <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+            <span className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
               Week Range (optional)
             </span>
             <div className="flex items-center gap-1.5">
@@ -276,14 +233,14 @@ export function ChapterEditorCard({
                     if (raw !== '' && !/^[1-9]\d*$/.test(raw)) {
                       return;
                     }
-                    setWeekFrom(raw);
                     if (raw === '') {
-                      setWeekTo('');
+                      setWeekBounds({ from: '', to: '' });
                       onUpdateChapter((ch) => ({
                         ...ch,
                         weekRange: undefined,
                       }));
                     } else {
+                      setWeekBounds((prev) => ({ ...prev, from: raw }));
                       onUpdateChapter((ch) => ({
                         ...ch,
                         weekRange: formatWeekRangeBounds(raw, weekTo),
@@ -292,12 +249,15 @@ export function ChapterEditorCard({
                   }}
                   placeholder="From"
                   aria-label={`Chapter ${chapterOrder} week from`}
-                  className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-inset)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none"
+                  className={fieldInputClass({
+                    size: 'xs',
+                    className: 'rounded-md px-2.5 py-1.5',
+                  })}
                 />
               </div>
               <ArrowRight
                 aria-hidden="true"
-                className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500"
+                className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
               />
               <div className="min-w-0 flex-1">
                 <input
@@ -313,7 +273,7 @@ export function ChapterEditorCard({
                     if (raw !== '' && !/^[1-9]\d*$/.test(raw)) {
                       return;
                     }
-                    setWeekTo(raw);
+                    setWeekBounds((prev) => ({ ...prev, to: raw }));
                     onUpdateChapter((ch) => ({
                       ...ch,
                       weekRange: formatWeekRangeBounds(weekFrom, raw),
@@ -324,7 +284,10 @@ export function ChapterEditorCard({
                   aria-invalid={Boolean(
                     weekFrom !== '' && weekTo !== '' && Number(weekTo) < Number(weekFrom)
                   )}
-                  className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-inset)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  className={fieldInputClass({
+                    size: 'xs',
+                    className: 'rounded-md px-2.5 py-1.5',
+                  })}
                 />
               </div>
             </div>
@@ -335,10 +298,12 @@ export function ChapterEditorCard({
             )}
           </div>
 
-          <div className="sm:col-span-3">
-            <label htmlFor={descriptionId} className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-              Description *
-            </label>
+          <FormField
+            label="Description *"
+            htmlFor={descriptionId}
+            error={descriptionError}
+            className="sm:col-span-3"
+          >
             <input
               id={descriptionId}
               type="text"
@@ -351,23 +316,19 @@ export function ChapterEditorCard({
               aria-invalid={Boolean(descriptionError)}
               data-error-key={descriptionErrorKey}
               data-field-error={descriptionError ? 'true' : undefined}
-              className={`w-full rounded-md border bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none dark:bg-[#0d131f] dark:text-slate-100 dark:placeholder:text-slate-500 ${
-                descriptionError
-                  ? 'border-red-500 ring-1 ring-red-500/30 dark:border-red-500'
-                  : 'border-slate-300 dark:border-slate-600'
-              }`}
+              className={fieldInputClass({
+                hasError: Boolean(descriptionError),
+                size: 'xs',
+                className: 'rounded-md px-2.5 py-1.5',
+              })}
             />
-            {descriptionError && (
-              <p role="alert" className="mt-1 text-[11px] text-red-600 dark:text-red-400">
-                {descriptionError}
-              </p>
-            )}
-          </div>
+          </FormField>
 
-          <div className="sm:col-span-3">
-            <label htmlFor={notesId} className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-              Chapter Notes (optional)
-            </label>
+          <FormField
+            label="Chapter Notes (optional)"
+            htmlFor={notesId}
+            className="sm:col-span-3"
+          >
             <textarea
               id={notesId}
               rows={2}
@@ -380,9 +341,12 @@ export function ChapterEditorCard({
               }
               placeholder="Overview notes, study guidance, or milestone instructions..."
               aria-label={`Chapter ${chapterOrder} notes`}
-              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none dark:border-slate-600 dark:bg-[#0d131f] dark:text-slate-100 dark:placeholder:text-slate-500"
+              className={fieldInputClass({
+                size: 'xs',
+                className: 'rounded-md px-2.5 py-1.5',
+              })}
             />
-          </div>
+          </FormField>
         </div>
 
         <PrerequisitePicker
@@ -446,12 +410,12 @@ export function ChapterEditorCard({
                   }
                   onUpdateSupplement={
                     onUpdateLessonSupplement
-                      ? (cnIdx, updater) => onUpdateLessonSupplement(lIdx, cnIdx, updater)
+                      ? (supIdx, updater) => onUpdateLessonSupplement(lIdx, supIdx, updater)
                       : undefined
                   }
                   onRemoveSupplement={
                     onRemoveLessonSupplement
-                      ? (cnIdx) => onRemoveLessonSupplement(lIdx, cnIdx)
+                      ? (supIdx) => onRemoveLessonSupplement(lIdx, supIdx)
                       : undefined
                   }
                 />
@@ -461,32 +425,32 @@ export function ChapterEditorCard({
 
           {(chapter.supplements?.length ?? 0) > 0 && (
             <div className="mt-3 space-y-2.5">
-              {chapter.supplements!.map((cn, cnIdx) => (
+              {(chapter.supplements ?? []).map((sup, supIdx) => (
                 <SupplementEditorCard
-                  key={cn.id}
-                  node={cn}
+                  key={sup.id}
+                  node={sup}
                   placement="chapter"
-                  positionTag={formatChapterSupplementTag(chapterOrder, cnIdx + 1)}
+                  positionTag={formatChapterSupplementTag(chapterOrder, supIdx + 1)}
                   derivedId={
-                    derivedSupplementIds[cnIdx] ??
+                    derivedSupplementIds[supIdx] ??
                     deriveChapterSupplementId(
                       courseCode,
                       chapterOrder,
-                      cnIdx + 1,
-                      cn.title || `Child Supplement ${cnIdx + 1}`
+                      supIdx + 1,
+                      sup.title || `Child Supplement ${supIdx + 1}`
                     )
                   }
                   courseCode={courseCode}
                   allChapters={allChapters}
                   allSpineSupplements={allSpineSupplements}
-                  isExpanded={Boolean(expandedSupplements[cn.id])}
-                  errorPrefix={`${chapterPrefix}.supplements.${cnIdx}`}
+                  isExpanded={Boolean(expandedSupplements[sup.id])}
+                  errorPrefix={`${chapterPrefix}.supplements.${supIdx}`}
                   fieldErrors={fieldErrors}
-                  onToggleExpand={() => onToggleSupplementExpand?.(cn.id)}
+                  onToggleExpand={() => onToggleSupplementExpand?.(sup.id)}
                   onUpdate={(updater) =>
-                    onUpdateChapterSupplement?.(cnIdx, (prev) => updater(prev) as Supplement)
+                    onUpdateChapterSupplement?.(supIdx, (prev) => updater(prev) as Supplement)
                   }
-                  onRemove={() => onRemoveChapterSupplement?.(cnIdx)}
+                  onRemove={() => onRemoveChapterSupplement?.(supIdx)}
                 />
               ))}
             </div>
@@ -496,7 +460,7 @@ export function ChapterEditorCard({
             <button
               type="button"
               onClick={onAddLesson}
-              className="dashed-box inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--tag-peach-text)] transition-colors hover:border-[var(--tag-peach-border)] hover:bg-[var(--tag-peach-bg)]"
+              className="dashed-box inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--tag-peach-text)] transition-colors hover:border-[var(--tag-peach-border)] hover:bg-[var(--tag-peach-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Sub-Lesson to Chapter {chapterOrder}
@@ -505,7 +469,7 @@ export function ChapterEditorCard({
               <button
                 type="button"
                 onClick={onAddChapterSupplement}
-                className="dashed-box inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--tag-teal-text)] transition-colors hover:border-[var(--tag-teal-border)] hover:bg-[var(--tag-teal-bg)]"
+                className="dashed-box inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--tag-teal-text)] transition-colors hover:border-[var(--tag-teal-border)] hover:bg-[var(--tag-teal-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Child Supplement to Chapter {chapterOrder}

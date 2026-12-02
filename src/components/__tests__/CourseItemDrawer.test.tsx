@@ -4,7 +4,8 @@ import { COURSES } from '@/data/courses';
 import { findCourseItem } from '@/lib/courseItems';
 import { putFile } from '@/lib/fileStore';
 import { CourseItemDrawer } from '@/components/CourseItemDrawer';
-import { ProgressProvider, saveProgressState } from '@/store/useProgressStore';
+import { ProgressProvider } from '@/store/ProgressProvider';
+import { saveProgressState } from '@/store/useProgressStore';
 import type { CourseTree } from '@/types/course';
 
 describe('CourseItemDrawer', () => {
@@ -71,8 +72,10 @@ describe('CourseItemDrawer', () => {
     );
     expect(subLessonsList.querySelector('li')).toHaveClass('hover:bg-[var(--surface-hover)]');
 
-    const childSupList = screen.getByRole('heading', { name: /Child Supplements \(1\)/i })
-      .nextElementSibling as HTMLElement;
+    const childSupHeading = screen.getByRole('heading', { name: /Child Supplements \(1\)/i });
+    expect(childSupHeading.querySelector('svg.lucide-layers')).not.toBeNull();
+    expect(childSupHeading.querySelector('svg.lucide-sparkles')).toBeNull();
+    const childSupList = childSupHeading.nextElementSibling as HTMLElement;
     expect(childSupList).toHaveClass(
       'divide-[var(--border-subtle)]',
       'border-[var(--border-subtle)]',
@@ -83,12 +86,12 @@ describe('CourseItemDrawer', () => {
     expect(infoSupRow.querySelector('svg.lucide-info')).not.toBeNull();
     expect(infoSupRow.querySelector('svg.lucide-sparkles')).toBeNull();
 
-    // Independent checkmark toggle does not trigger navigation
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: new RegExp(`Toggle done for ${ch1.lessons[1].title}`, 'i'),
-      })
-    );
+    // Independent checkmark toggle does not trigger navigation and exposes 44x44 mobile hit target
+    const toggleBtn = screen.getByRole('button', {
+      name: new RegExp(`Toggle done for ${ch1.lessons[1].title}`, 'i'),
+    });
+    expect(toggleBtn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
+    fireEvent.click(toggleBtn);
     expect(onToggleItemDone).toHaveBeenCalledWith(ch1.lessons[1].id);
     expect(onSelectItem).not.toHaveBeenCalled();
 
@@ -206,22 +209,25 @@ describe('CourseItemDrawer', () => {
 
     expect(chChip).toHaveClass(
       'border-[var(--tag-amber-border)]',
-      'bg-[var(--surface-1)]',
+      'bg-[var(--tag-amber-bg)]/45',
       'hover:bg-[var(--tag-amber-bg)]',
       'hover:text-[var(--tag-amber-text)]'
     );
+    expect(chChip).toHaveTextContent(/\bCh1\b/);
     expect(lessonChip).toHaveClass(
       'border-[var(--status-skipped-border)]',
       'bg-[var(--status-skipped-bg)]',
       'text-[var(--status-skipped-text)]'
     );
+    expect(lessonChip).toHaveTextContent('Ch1 · L1');
     expect(lessonChip.querySelector('svg')).toHaveClass('lucide-ban');
     expect(supChip).toHaveClass(
       'border-[var(--tag-teal-border)]',
-      'bg-[var(--surface-1)]',
+      'bg-[var(--tag-teal-bg)]/45',
       'hover:bg-[var(--tag-teal-bg)]',
       'hover:text-[var(--tag-teal-text)]'
     );
+    expect(supChip).toHaveTextContent(/\bS1\b/);
   });
 
   it('hides Chapter Materials on multi-lesson chapters with empty resources and shows Overview tab label', () => {
@@ -292,7 +298,7 @@ describe('CourseItemDrawer', () => {
 
   // --- Sub-Lessons ---
 
-  it('renders sub-lesson details, breadcrumbs, Study Notes tab with context card, and L/D/S/Esc shortcuts', () => {
+  it('renders sub-lesson details, breadcrumbs, Notes tab with context card, and L/D/S/Esc shortcuts', () => {
     const onChangeStatus = vi.fn();
     const onSelectItem = vi.fn();
     const onClose = vi.fn();
@@ -319,9 +325,16 @@ describe('CourseItemDrawer', () => {
       'text-[var(--tag-peach-text)]'
     );
 
-    expect(screen.getByRole('tab', { name: /Study Notes/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: /Study Notes/i }));
+    const notesTab = screen.getByRole('tab', { name: 'Notes' });
+    expect(notesTab).toBeInTheDocument();
+    fireEvent.click(notesTab);
+    expect(screen.getByText('Key Study Notes')).toBeInTheDocument();
     expect(screen.getByText(`About ${guideCourse.chapters[0].title}`)).toBeInTheDocument();
+
+    const chapterBreadcrumbBtn = screen.getByRole('button', {
+      name: guideCourse.chapters[0].title,
+    });
+    expect(chapterBreadcrumbBtn).toHaveClass('hover:text-[var(--accent-peach)]');
 
     fireEvent.click(screen.getAllByRole('button', { name: /Browsing & Bookmarks/i })[0]);
     expect(onSelectItem).toHaveBeenCalledWith('guide101-ch1-l1-browsing-bookmarks');
@@ -510,7 +523,7 @@ describe('CourseItemDrawer', () => {
 
   // --- Parent & Child Supplements + Full Spine Prev/Next Navigation ---
 
-  it('renders parent supplements with Section Progress, Custom Fields, and Child Supplements checklist toggles', () => {
+  it('renders parent supplements with Section Progress, Custom Fields, and Child Supplements checklist toggles', async () => {
     const onSelectItem = vi.fn();
     const onToggleItemDone = vi.fn();
 
@@ -537,13 +550,23 @@ describe('CourseItemDrawer', () => {
     expect(customList.querySelector('svg.lucide-external-link')).not.toBeNull();
     expect(customList.querySelector('div.border, a.border')).toBeNull();
 
-    const customLink = within(customList).getByRole('link', { name: /Formula Sheet/i });
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const customLink = within(customList).getByRole('button', { name: /Formula Sheet/i });
     expect(customLink).toHaveClass('group');
     expect(customLink).not.toHaveClass('border', 'hover:underline');
     const linkTitleSpan = within(customLink).getByText('Formula Sheet');
     const linkUrlSpan = within(customLink).getByText(/ocw\.mit\.edu/i);
     expect(linkTitleSpan).toHaveClass('group-hover:underline');
     expect(linkUrlSpan).toHaveClass('group-hover:underline');
+
+    fireEvent.click(customLink);
+    const leavingDialog = await screen.findByRole('dialog', { name: /Leaving/i });
+    fireEvent.click(within(leavingDialog).getByRole('button', { name: 'Open in new tab' }));
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/',
+      '_blank',
+      'noopener,noreferrer'
+    );
 
     expect(screen.queryByText('Informational')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Learning/i })).not.toBeInTheDocument();
@@ -552,6 +575,12 @@ describe('CourseItemDrawer', () => {
     expect(onToggleItemDone).toHaveBeenCalledWith('demo201-s1-s1-office-hours-prep');
 
     const footer = screen.getByTestId('drawer-nav-footer');
+    for (const navBtn of within(footer).getAllByRole('button')) {
+      expect(navBtn).toHaveClass('bg-[var(--surface-1)]', 'border-[var(--border-strong)]');
+      expect(navBtn.className).not.toMatch(/(?:slate-|#1b2436)/);
+    }
+    expect(footer.nextElementSibling).toHaveClass('text-[var(--text-muted)]');
+    expect(footer.nextElementSibling?.className ?? '').not.toMatch(/slate-/);
     fireEvent.click(within(footer).getByRole('button', { name: /Midterm Practice & Synthesis/i }));
     expect(onSelectItem).toHaveBeenLastCalledWith('demo201-ch2-l6-midterm-practice-synthesis');
 

@@ -1,15 +1,17 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-
-export type ThemeMode = 'light' | 'dark' | 'system';
-export type ResolvedTheme = 'light' | 'dark';
-
-export const THEME_STORAGE_KEY = 'college_course_trees_theme';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  THEME_STORAGE_KEY,
+  ThemeContext,
+  type ResolvedTheme,
+  type ThemeContextValue,
+  type ThemeMode,
+} from '@/store/useThemeStore';
 
 function isThemeMode(value: unknown): value is ThemeMode {
   return value === 'light' || value === 'dark' || value === 'system';
 }
 
-export function loadThemeMode(
+function loadThemeMode(
   storage: Pick<Storage, 'getItem'> | null = typeof window !== 'undefined' ? window.localStorage : null
 ): ThemeMode {
   if (!storage) return 'system';
@@ -21,7 +23,7 @@ export function loadThemeMode(
   }
 }
 
-export function saveThemeMode(
+function saveThemeMode(
   mode: ThemeMode,
   storage: Pick<Storage, 'setItem'> | null = typeof window !== 'undefined' ? window.localStorage : null
 ): void {
@@ -33,25 +35,16 @@ export function saveThemeMode(
   }
 }
 
-export function getSystemTheme(): ResolvedTheme {
+function getSystemTheme(): ResolvedTheme {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return 'light';
   }
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-export function resolveTheme(mode: ThemeMode, systemTheme: ResolvedTheme): ResolvedTheme {
+function resolveTheme(mode: ThemeMode, systemTheme: ResolvedTheme): ResolvedTheme {
   return mode === 'system' ? systemTheme : mode;
 }
-
-interface ThemeContextValue {
-  mode: ThemeMode;
-  resolvedTheme: ResolvedTheme;
-  setMode: (mode: ThemeMode) => void;
-  cycleMode: () => void;
-}
-
-const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const MODE_ORDER: ThemeMode[] = ['light', 'dark', 'system'];
 
@@ -109,12 +102,4 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
-export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) {
-    throw new Error('useTheme must be used within a ThemeProvider');
-  }
-  return ctx;
 }

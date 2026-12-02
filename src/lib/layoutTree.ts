@@ -209,6 +209,7 @@ interface MeasuredLessonSlot {
   topOffset: number;
   bottomOffset: number;
   slotHeight: number;
+  outwardGapX: number;
   maxOutwardReach: number;
 }
 
@@ -235,7 +236,7 @@ function resolveLessonChildSide(
   if (requested === 'up' || requested === 'down') return requested;
   if (requested === 'left' || requested === 'right') {
     // Coerce inward horizontal directions outward so they never collide with the central spine
-    return requested === lessonSide ? lessonSide : lessonSide;
+    return lessonSide;
   }
   return lessonSide;
 }
@@ -359,19 +360,19 @@ export function layoutCourseTree(course: CourseTree, options: LayoutOptions = {}
       const downNodes: MeasuredLessonSupplement[] = [];
       const outwardNodes: MeasuredLessonSupplement[] = [];
 
-      (lesson.supplements ?? []).forEach((cn, cnIdx) => {
-        const cnBox = measureBox(
-          cn.title,
+      (lesson.supplements ?? []).forEach((sup, supIdx) => {
+        const supBox = measureBox(
+          sup.title,
           LESSON_MIN_WIDTH,
           LESSON_MAX_WIDTH,
           LESSON_PADDING_X,
           LESSON_FONT_SIZE
         );
-        const resolvedSide = resolveLessonChildSide(cn.side, finalSide);
+        const resolvedSide = resolveLessonChildSide(sup.side, finalSide);
         const measured: MeasuredLessonSupplement = {
-          node: cn,
-          positionTag: formatLessonSupplementTag(chapter.order, lIdx + 1, cnIdx + 1),
-          box: cnBox,
+          node: sup,
+          positionTag: formatLessonSupplementTag(chapter.order, lIdx + 1, supIdx + 1),
+          box: supBox,
           resolvedSide,
         };
         if (resolvedSide === 'up') {
@@ -399,9 +400,11 @@ export function layoutCourseTree(course: CourseTree, options: LayoutOptions = {}
         upNodes.length > 0 ? Math.max(...upNodes.map((n) => n.box.width)) : 0,
         downNodes.length > 0 ? Math.max(...downNodes.map((n) => n.box.width)) : 0
       );
+      const upDownOverhangX = Math.max(0, (maxUpDownW - box.width) / 2);
+      const outwardGapX = SUB_BRANCH_GAP_X + upDownOverhangX;
       const maxOutwardReach =
         maxOutwardChildW > 0
-          ? Math.max(box.width + SUB_BRANCH_GAP_X + maxOutwardChildW, maxUpDownW)
+          ? Math.max(box.width + outwardGapX + maxOutwardChildW, maxUpDownW)
           : Math.max(box.width, maxUpDownW);
 
       const slot: MeasuredLessonSlot = {
@@ -413,6 +416,7 @@ export function layoutCourseTree(course: CourseTree, options: LayoutOptions = {}
         topOffset,
         bottomOffset,
         slotHeight,
+        outwardGapX,
         maxOutwardReach,
       };
 
@@ -425,10 +429,10 @@ export function layoutCourseTree(course: CourseTree, options: LayoutOptions = {}
       }
     });
 
-    (chapter.supplements ?? []).forEach((cn, idx) => {
+    (chapter.supplements ?? []).forEach((sup, idx) => {
       const preferredSide: 'left' | 'right' =
-        cn.side === 'left' || cn.side === 'right'
-          ? cn.side
+        sup.side === 'left' || sup.side === 'right'
+          ? sup.side
           : (chapter.lessons.length + idx) % 2 === 0
             ? 'left'
             : 'right';
@@ -438,7 +442,7 @@ export function layoutCourseTree(course: CourseTree, options: LayoutOptions = {}
           : 'left'
         : preferredSide;
       const box = measureBox(
-        cn.title,
+        sup.title,
         LESSON_MIN_WIDTH,
         LESSON_MAX_WIDTH,
         LESSON_PADDING_X,
@@ -446,7 +450,7 @@ export function layoutCourseTree(course: CourseTree, options: LayoutOptions = {}
       );
       const item: MeasuredChapterSupplement = {
         kind: 'supplement',
-        node: cn,
+        node: sup,
         positionTag: formatChapterSupplementTag(chapter.order, idx + 1),
         box,
         slotHeight: box.height,
@@ -734,59 +738,59 @@ export function layoutCourseTree(course: CourseTree, options: LayoutOptions = {}
 
         // Place 'up' lesson custom sub-nodes stacked above the lesson
         let upCursorBottom = lessonY - SUB_BRANCH_GAP_Y;
-        slot.upNodes.forEach((cn) => {
-          const cnY = upCursorBottom - cn.box.height;
-          upCursorBottom = cnY - SUB_GAP_Y;
-          const cnX = lessonCenterX - cn.box.width / 2;
+        slot.upNodes.forEach((sup) => {
+          const supY = upCursorBottom - sup.box.height;
+          upCursorBottom = supY - SUB_GAP_Y;
+          const supX = lessonCenterX - sup.box.width / 2;
           supplementNodes.push({
             kind: 'supplement',
-            id: cn.node.id,
-            node: cn.node,
+            id: sup.node.id,
+            node: sup.node,
             placement: 'lesson-child',
-            positionTag: cn.positionTag,
-            lines: cn.box.lines,
+            positionTag: sup.positionTag,
+            lines: sup.box.lines,
             side: 'up',
             parentId: slot.lesson.id,
-            x: cnX,
-            y: cnY,
-            width: cn.box.width,
-            height: cn.box.height,
+            x: supX,
+            y: supY,
+            width: sup.box.width,
+            height: sup.box.height,
           });
           edges.push({
-            id: `branch-${slot.lesson.id}-${cn.node.id}`,
+            id: `branch-${slot.lesson.id}-${sup.node.id}`,
             kind: 'branch',
             fromId: slot.lesson.id,
-            toId: cn.node.id,
-            d: `M ${lessonCenterX} ${lessonY} L ${lessonCenterX} ${cnY + cn.box.height}`,
+            toId: sup.node.id,
+            d: `M ${lessonCenterX} ${lessonY} L ${lessonCenterX} ${supY + sup.box.height}`,
           });
         });
 
         // Place 'down' lesson custom sub-nodes stacked below the lesson
         let downCursorTop = lessonY + slot.box.height + SUB_BRANCH_GAP_Y;
-        slot.downNodes.forEach((cn) => {
-          const cnY = downCursorTop;
-          downCursorTop += cn.box.height + SUB_GAP_Y;
-          const cnX = lessonCenterX - cn.box.width / 2;
+        slot.downNodes.forEach((sup) => {
+          const supY = downCursorTop;
+          downCursorTop += sup.box.height + SUB_GAP_Y;
+          const supX = lessonCenterX - sup.box.width / 2;
           supplementNodes.push({
             kind: 'supplement',
-            id: cn.node.id,
-            node: cn.node,
+            id: sup.node.id,
+            node: sup.node,
             placement: 'lesson-child',
-            positionTag: cn.positionTag,
-            lines: cn.box.lines,
+            positionTag: sup.positionTag,
+            lines: sup.box.lines,
             side: 'down',
             parentId: slot.lesson.id,
-            x: cnX,
-            y: cnY,
-            width: cn.box.width,
-            height: cn.box.height,
+            x: supX,
+            y: supY,
+            width: sup.box.width,
+            height: sup.box.height,
           });
           edges.push({
-            id: `branch-${slot.lesson.id}-${cn.node.id}`,
+            id: `branch-${slot.lesson.id}-${sup.node.id}`,
             kind: 'branch',
             fromId: slot.lesson.id,
-            toId: cn.node.id,
-            d: `M ${lessonCenterX} ${lessonY + slot.box.height} L ${lessonCenterX} ${cnY}`,
+            toId: sup.node.id,
+            d: `M ${lessonCenterX} ${lessonY + slot.box.height} L ${lessonCenterX} ${supY}`,
           });
         });
 
@@ -794,61 +798,61 @@ export function layoutCourseTree(course: CourseTree, options: LayoutOptions = {}
         if (slot.outwardNodes.length > 0) {
           const outwardTotalH = subStackHeight(slot.outwardNodes);
           let outwardCursorY = lessonMidY - outwardTotalH / 2;
-          slot.outwardNodes.forEach((cn) => {
-            const cnY = outwardCursorY;
-            outwardCursorY += cn.box.height + SUB_GAP_Y;
-            const cnMidY = cnY + cn.box.height / 2;
+          slot.outwardNodes.forEach((sup) => {
+            const supY = outwardCursorY;
+            outwardCursorY += sup.box.height + SUB_GAP_Y;
+            const supMidY = supY + sup.box.height / 2;
             if (side === 'left') {
-              const cnRightEdge = lessonX - SUB_BRANCH_GAP_X;
-              const cnX = cnRightEdge - cn.box.width;
+              const supRightEdge = lessonX - slot.outwardGapX;
+              const supX = supRightEdge - sup.box.width;
               supplementNodes.push({
                 kind: 'supplement',
-                id: cn.node.id,
-                node: cn.node,
+                id: sup.node.id,
+                node: sup.node,
                 placement: 'lesson-child',
-                positionTag: cn.positionTag,
-                lines: cn.box.lines,
+                positionTag: sup.positionTag,
+                lines: sup.box.lines,
                 side: 'left',
                 parentId: slot.lesson.id,
-                x: cnX,
-                y: cnY,
-                width: cn.box.width,
-                height: cn.box.height,
+                x: supX,
+                y: supY,
+                width: sup.box.width,
+                height: sup.box.height,
               });
-              const cx1 = lessonX - SUB_BRANCH_GAP_X * 0.5;
-              const cx2 = cnRightEdge + SUB_BRANCH_GAP_X * 0.5;
+              const cx1 = lessonX - slot.outwardGapX * 0.5;
+              const cx2 = supRightEdge + slot.outwardGapX * 0.5;
               edges.push({
-                id: `branch-${slot.lesson.id}-${cn.node.id}`,
+                id: `branch-${slot.lesson.id}-${sup.node.id}`,
                 kind: 'branch',
                 fromId: slot.lesson.id,
-                toId: cn.node.id,
-                d: `M ${lessonX} ${lessonMidY} C ${cx1} ${lessonMidY}, ${cx2} ${cnMidY}, ${cnRightEdge} ${cnMidY}`,
+                toId: sup.node.id,
+                d: `M ${lessonX} ${lessonMidY} C ${cx1} ${lessonMidY}, ${cx2} ${supMidY}, ${supRightEdge} ${supMidY}`,
               });
             } else {
-              const cnX = lessonX + slot.box.width + SUB_BRANCH_GAP_X;
+              const supX = lessonX + slot.box.width + slot.outwardGapX;
               const lessonRightEdge = lessonX + slot.box.width;
               supplementNodes.push({
                 kind: 'supplement',
-                id: cn.node.id,
-                node: cn.node,
+                id: sup.node.id,
+                node: sup.node,
                 placement: 'lesson-child',
-                positionTag: cn.positionTag,
-                lines: cn.box.lines,
+                positionTag: sup.positionTag,
+                lines: sup.box.lines,
                 side: 'right',
                 parentId: slot.lesson.id,
-                x: cnX,
-                y: cnY,
-                width: cn.box.width,
-                height: cn.box.height,
+                x: supX,
+                y: supY,
+                width: sup.box.width,
+                height: sup.box.height,
               });
-              const cx1 = lessonRightEdge + SUB_BRANCH_GAP_X * 0.5;
-              const cx2 = cnX - SUB_BRANCH_GAP_X * 0.5;
+              const cx1 = lessonRightEdge + slot.outwardGapX * 0.5;
+              const cx2 = supX - slot.outwardGapX * 0.5;
               edges.push({
-                id: `branch-${slot.lesson.id}-${cn.node.id}`,
+                id: `branch-${slot.lesson.id}-${sup.node.id}`,
                 kind: 'branch',
                 fromId: slot.lesson.id,
-                toId: cn.node.id,
-                d: `M ${lessonRightEdge} ${lessonMidY} C ${cx1} ${lessonMidY}, ${cx2} ${cnMidY}, ${cnX} ${cnMidY}`,
+                toId: sup.node.id,
+                d: `M ${lessonRightEdge} ${lessonMidY} C ${cx1} ${lessonMidY}, ${cx2} ${supMidY}, ${supX} ${supMidY}`,
               });
             }
           });

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, ChevronDown, ChevronsUp, Layers, Plus, Save, Sparkles, X } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronsUp, Info, Layers, Plus, Save, X } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
+import { useMeasuredHeight } from '@/hooks/useMeasuredHeight';
 
 export type EditorBreadcrumbAccent = 'amber' | 'peach' | 'teal';
 
@@ -45,23 +48,10 @@ export function EditorStickyBar({
   const addMenuRef = useRef<HTMLDivElement | null>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
 
-  useEffect(() => {
-    const el = barRef.current;
-    if (!el || !onHeightChange) return;
-
-    const reportHeight = () => {
-      const measured = el.offsetHeight;
-      onHeightChange(measured > 0 ? measured : errorMsg ? 92 : 56);
-    };
-
-    reportHeight();
-
-    if (typeof ResizeObserver === 'function') {
-      const observer = new ResizeObserver(reportHeight);
-      observer.observe(el);
-      return () => observer.disconnect();
-    }
-  }, [errorMsg, breadcrumbs, onHeightChange]);
+  useMeasuredHeight(barRef, [errorMsg, breadcrumbs], errorMsg ? 92 : 56, {
+    enabled: Boolean(onHeightChange),
+    onHeightChange,
+  });
 
   useEffect(() => {
     if (!addMenuOpen) return;
@@ -134,17 +124,18 @@ export function EditorStickyBar({
           <div ref={addMenuRef} className="relative">
             {onAddSpineSupplement ? (
               <>
-                <button
-                  type="button"
+                <Button
+                  variant="solid"
+                  size="sm"
                   aria-haspopup="menu"
                   aria-expanded={addMenuOpen}
                   onClick={() => setAddMenuOpen((prev) => !prev)}
-                  className="inline-flex h-8 items-center gap-1 rounded-md bg-[var(--solid-bg)] px-2.5 text-xs font-semibold text-[var(--solid-text)] transition-colors hover:bg-[var(--solid-bg-hover)]"
+                  className="h-8 gap-1 px-2.5 font-semibold"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add</span>
                   <ChevronDown className="h-3 w-3 opacity-80" />
-                </button>
+                </Button>
                 {addMenuOpen && (
                   <div
                     role="menu"
@@ -158,7 +149,7 @@ export function EditorStickyBar({
                         setAddMenuOpen(false);
                         onAddChapter();
                       }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)]"
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] focus:outline-none focus-visible:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)]"
                     >
                       <Layers className="h-3.5 w-3.5 shrink-0 text-[var(--accent-amber)]" />
                       <span>Add Chapter</span>
@@ -170,44 +161,47 @@ export function EditorStickyBar({
                         setAddMenuOpen(false);
                         onAddSpineSupplement();
                       }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)]"
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] focus:outline-none focus-visible:bg-[var(--surface-hover)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)]"
                     >
-                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent-teal)]" />
+                      <Info className="h-3.5 w-3.5 shrink-0 text-[var(--accent-teal)]" />
                       <span>Add Supplement</span>
                     </button>
                   </div>
                 )}
               </>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="solid"
+                size="sm"
                 onClick={onAddChapter}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--solid-bg)] px-2.5 text-xs font-semibold text-[var(--solid-text)] transition-colors hover:bg-[var(--solid-bg-hover)]"
+                className="h-8 px-2.5 font-semibold"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Chapter
-              </button>
+              </Button>
             )}
           </div>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={onCollapseAll}
             disabled={!hasExpandedLessons}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface-1)] px-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
+            className="h-8 gap-1 px-2 disabled:opacity-45 sm:gap-1.5 sm:px-2.5"
           >
             <ChevronsUp className="h-3.5 w-3.5" />
             Collapse all
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             onClick={onSave}
-            className="inline-flex h-8 items-center gap-1 rounded-md bg-[var(--cta-bg)] px-2.5 text-xs font-semibold text-[var(--cta-text)] transition-colors hover:bg-[var(--cta-bg-hover)] sm:gap-1.5 sm:px-3"
+            className="h-8 gap-1 px-2.5 font-semibold sm:gap-1.5 sm:px-3"
           >
             <Save className="h-3.5 w-3.5" />
             Save
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -226,7 +220,7 @@ export function EditorStickyBar({
                 type="button"
                 onClick={onDismissError}
                 aria-label="Dismiss validation error"
-                className="rounded p-0.5 hover:bg-red-200/60 dark:hover:bg-red-900/40"
+                className={`${TOUCH_TARGET_44_CLASS} rounded p-0.5 hover:bg-[var(--status-danger-border)]/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
               >
                 <X className="h-3.5 w-3.5" />
               </button>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { getOrderedCourseItems, type CourseItem } from '@/lib/courseItems';
+import { isTypingTarget } from '@/lib/domEvents';
 import type { CourseTree, LessonStatus } from '@/types/course';
 
 interface UseDrawerNavigationOptions {
@@ -41,14 +42,7 @@ export function useDrawerNavigation({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (document.querySelectorAll('[role="dialog"]').length > 1) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
+      if (isTypingTarget(e.target)) {
         return;
       }
 

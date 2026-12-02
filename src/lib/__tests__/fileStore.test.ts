@@ -1,15 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  EDITOR_LEASE_STORAGE_KEY,
+  EDITOR_LEASE_TTL_MS,
+  EDITOR_TAB_ID_SESSION_KEY,
   FILE_DB_NAME,
+  clearEditorLease,
   collectReferencedFileIds,
   deleteFile,
   garbageCollectFiles,
+  getEditorTabId,
   getFile,
+  hasActiveEditorLease,
   listFileIds,
   localMaterialFileRepository,
-  openStoredFile,
   putFile,
+  touchEditorLease,
 } from '@/lib/fileStore';
+import { openStoredFile } from '@/lib/openStoredFile';
 import type { CourseTree } from '@/types/course';
 
 async function clearAllStoredFiles(): Promise<void> {
@@ -352,6 +359,225 @@ describe('fileStore', () => {
     ]);
   });
 
+  it('collects direct file and assessment imageFile IDs across all 4 supplement placements and protects them from GC', async () => {
+    const course: CourseTree = {
+      slug: 'bio101-supplements-gc',
+      code: 'BIO101',
+      title: 'Biology',
+      department: 'Biology',
+      description: 'Cell biology',
+      chapters: [
+        {
+          id: 'bio101-ch1-cells',
+          order: 1,
+          title: 'Cells',
+          description: 'Cell structure',
+          supplements: [
+            {
+              id: 'bio101-ch1-s1-lab-prep',
+              title: 'Chapter Supplement',
+              summary: 'Prep guide',
+              resources: [
+                {
+                  title: 'Chapter Sup Direct File',
+                  kind: 'document',
+                  file: {
+                    id: 'bio101-file-chsup001',
+                    name: 'ch-sup.pdf',
+                    mimeType: 'application/pdf',
+                    sizeBytes: 64,
+                  },
+                },
+                {
+                  title: 'Chapter Sup Quiz',
+                  kind: 'exam',
+                  assessment: {
+                    mode: 'exam',
+                    questions: [
+                      {
+                        id: 'q-chsup',
+                        type: 'mcq',
+                        header: {
+                          text: 'Identify organelle.',
+                          imageFile: {
+                            id: 'bio101-file-chsupimg',
+                            name: 'ch-sup.png',
+                            mimeType: 'image/png',
+                            sizeBytes: 32,
+                          },
+                        },
+                        options: ['Nucleus', 'Ribosome'],
+                        correctIndices: [0],
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+          lessons: [
+            {
+              id: 'bio101-ch1-l1-membrane',
+              title: 'Membrane',
+              summary: 'Lipid bilayer',
+              resources: [],
+              supplements: [
+                {
+                  id: 'bio101-ch1-l1-s1-diagram',
+                  title: 'Lesson Supplement',
+                  summary: 'Membrane notes',
+                  resources: [
+                    {
+                      title: 'Lesson Sup Direct File',
+                      kind: 'slides',
+                      file: {
+                        id: 'bio101-file-lsup0002',
+                        name: 'l-sup.pdf',
+                        mimeType: 'application/pdf',
+                        sizeBytes: 64,
+                      },
+                    },
+                    {
+                      title: 'Lesson Sup Assignment',
+                      kind: 'assignment',
+                      assessment: {
+                        mode: 'assignment',
+                        questions: [
+                          {
+                            id: 'q-lsup',
+                            type: 'true-false',
+                            header: {
+                              imageFile: {
+                                id: 'bio101-file-lsupimg2',
+                                name: 'l-sup.jpg',
+                                mimeType: 'image/jpeg',
+                                sizeBytes: 48,
+                              },
+                            },
+                            correctIndices: [0],
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      supplements: [
+        {
+          id: 'bio101-s1-midterm-pack',
+          title: 'Spine Supplement',
+          summary: 'Midterm review',
+          afterChapterOrder: 1,
+          resources: [
+            {
+              title: 'Spine Sup Direct File',
+              kind: 'document',
+              file: {
+                id: 'bio101-file-spsup003',
+                name: 'sp-sup.pdf',
+                mimeType: 'application/pdf',
+                sizeBytes: 64,
+              },
+            },
+            {
+              title: 'Spine Sup Quiz',
+              kind: 'exam',
+              assessment: {
+                mode: 'exam',
+                questions: [
+                  {
+                    id: 'q-spsup',
+                    type: 'mcq',
+                    header: {
+                      imageFile: {
+                        id: 'bio101-file-spsupimg',
+                        name: 'sp-sup.webp',
+                        mimeType: 'image/webp',
+                        sizeBytes: 40,
+                      },
+                    },
+                    options: ['A', 'B'],
+                    correctIndices: [1],
+                  },
+                ],
+              },
+            },
+          ],
+          children: [
+            {
+              id: 'bio101-s1-s1-practice',
+              title: 'Spine Child Supplement',
+              summary: 'Extra practice',
+              resources: [
+                {
+                  title: 'Spine Child Direct File',
+                  kind: 'lab',
+                  file: {
+                    id: 'bio101-file-scsup004',
+                    name: 'sc-sup.txt',
+                    mimeType: 'text/plain',
+                    sizeBytes: 24,
+                  },
+                },
+                {
+                  title: 'Spine Child Assignment',
+                  kind: 'assignment',
+                  assessment: {
+                    mode: 'assignment',
+                    questions: [
+                      {
+                        id: 'q-scsup',
+                        type: 'short-answer',
+                        header: {
+                          text: 'Label part X.',
+                          imageFile: {
+                            id: 'bio101-file-scsupimg',
+                            name: 'sc-sup.png',
+                            mimeType: 'image/png',
+                            sizeBytes: 36,
+                          },
+                        },
+                        acceptedAnswers: ['mitochondria'],
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const expectedIds = [
+      'bio101-file-chsup001',
+      'bio101-file-chsupimg',
+      'bio101-file-lsup0002',
+      'bio101-file-lsupimg2',
+      'bio101-file-scsup004',
+      'bio101-file-scsupimg',
+      'bio101-file-spsup003',
+      'bio101-file-spsupimg',
+    ];
+
+    for (const id of expectedIds) {
+      await putFile(id, new Blob([id]), `${id}.bin`, 'application/octet-stream');
+    }
+    await putFile('bio101-file-orphan01', new Blob(['orphan-1']), 'orphan1.pdf', 'application/pdf');
+    await putFile('bio101-file-orphan02', new Blob(['orphan-2']), 'orphan2.png', 'image/png');
+
+    const referenced = collectReferencedFileIds([course]);
+    expect(Array.from(referenced).sort()).toEqual(expectedIds);
+
+    const deletedCount = await garbageCollectFiles(referenced);
+    expect(deletedCount).toBe(2);
+    expect((await listFileIds()).sort()).toEqual(expectedIds);
+  });
+
   it('opens aligned inline media (.mov, .m4a, .wav) and code (.tsx, .sql) in a tab while downloading .svg/.pptx', async () => {
     const createdBlobs: Blob[] = [];
     const originalCreateObjectURL = URL.createObjectURL;
@@ -383,6 +609,9 @@ describe('fileStore', () => {
       await putFile('cs101-file-tsx00004', new Blob(['const x = 1;']), 'App.tsx', 'application/octet-stream');
       await putFile('cs101-file-sql00005', new Blob(['SELECT 1;']), 'query.sql', 'application/sql');
       await putFile('cs101-file-svg00006', new Blob(['<svg/>']), 'bad.svg', 'image/svg+xml');
+      await putFile('cs101-file-xml00007', new Blob(['<xml/>']), 'feed.xml', 'application/xml');
+      await putFile('cs101-file-svgimg8', new Blob(['<svg/>']), 'spoof.png', 'image/svg');
+      await putFile('cs101-file-pdfbad9', new Blob(['%PDF-1.4'], { type: 'text/html' }), 'spoof.pdf', 'application/pdf');
 
       expect(await openStoredFile('cs101-file-mov00001')).toBe(true);
       expect(await openStoredFile('cs101-file-m4a00002')).toBe(true);
@@ -396,8 +625,15 @@ describe('fileStore', () => {
       expect(createdBlobs[4].type).toBe('text/plain');
 
       expect(await openStoredFile('cs101-file-svg00006')).toBe(true);
+      expect(await openStoredFile('cs101-file-xml00007')).toBe(true);
+      expect(await openStoredFile('cs101-file-svgimg8')).toBe(true);
       expect(windowOpenSpy).toHaveBeenCalledTimes(5);
-      expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(clickSpy).toHaveBeenCalledTimes(3);
+
+      // PDF with text/html blob type is forced to application/pdf before opening in tab
+      expect(await openStoredFile('cs101-file-pdfbad9')).toBe(true);
+      expect(windowOpenSpy).toHaveBeenCalledTimes(6);
+      expect(createdBlobs.at(-1)?.type).toBe('application/pdf');
     } finally {
       Object.defineProperty(URL, 'createObjectURL', {
         configurable: true,
@@ -410,5 +646,180 @@ describe('fileStore', () => {
         value: originalRevokeObjectURL,
       });
     }
+  });
+
+  it('forces <a download> on adversarial MIME/extension spoofing and wraps .pdf with text/html blob type as application/pdf [GAP-T5-001]', async () => {
+    const createdBlobs: Blob[] = [];
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((obj: Blob | MediaSource) => {
+        if (obj instanceof Blob) createdBlobs.push(obj);
+        return `blob:spoof-${createdBlobs.length}`;
+      }),
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(),
+    });
+
+    const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+    const appendSpy = vi.spyOn(document.body, 'appendChild');
+
+    try {
+      const dangerousExtensionCases = [
+        { id: 'cs101-file-adv00001', name: 'payload.xml', mimeType: 'text/plain', body: '<x/>' },
+        { id: 'cs101-file-adv00002', name: 'vector.svg', mimeType: 'image/png', body: '<svg/>' },
+        { id: 'cs101-file-adv00003', name: 'page.mhtml', mimeType: 'text/plain', body: 'MIME' },
+        { id: 'cs101-file-adv00004', name: 'frame.xhtml', mimeType: 'application/pdf', body: '<html/>' },
+      ];
+
+      for (const item of dangerousExtensionCases) {
+        await putFile(item.id, new Blob([item.body], { type: item.mimeType }), item.name, item.mimeType);
+        expect(await openStoredFile(item.id)).toBe(true);
+        const anchor = appendSpy.mock.calls.at(-1)?.[0] as HTMLAnchorElement | undefined;
+        expect(anchor?.download).toBe(item.name);
+      }
+
+      const dangerousMimeCases = [
+        { id: 'cs101-file-adv00005', name: 'notes.txt', mimeType: 'text/html', body: '<script/>' },
+        { id: 'cs101-file-adv00006', name: 'pic.png', mimeType: 'image/svg', body: '<svg/>' },
+        { id: 'cs101-file-adv00007', name: 'data.bin', mimeType: 'application/xslt+xml', body: '<xsl/>' },
+      ];
+
+      for (const item of dangerousMimeCases) {
+        await putFile(item.id, new Blob([item.body], { type: item.mimeType }), item.name, item.mimeType);
+        expect(await openStoredFile(item.id)).toBe(true);
+        const anchor = appendSpy.mock.calls.at(-1)?.[0] as HTMLAnchorElement | undefined;
+        expect(anchor?.download).toBe(item.name);
+      }
+
+      expect(windowOpenSpy).not.toHaveBeenCalled();
+      expect(clickSpy).toHaveBeenCalledTimes(
+        dangerousExtensionCases.length + dangerousMimeCases.length
+      );
+
+      // Uploaded .pdf stored with text/html underlying blob type -> forced to application/pdf before window.open
+      await putFile(
+        'cs101-file-adv00008',
+        new Blob(['%PDF-1.4'], { type: 'text/html' }),
+        'lecture.pdf',
+        'application/pdf'
+      );
+      expect(await openStoredFile('cs101-file-adv00008')).toBe(true);
+      expect(windowOpenSpy).toHaveBeenCalledTimes(1);
+      expect(windowOpenSpy).toHaveBeenCalledWith(
+        `blob:spoof-${createdBlobs.length}`,
+        '_blank',
+        'noopener,noreferrer'
+      );
+      expect(createdBlobs.at(-1)?.type).toBe('application/pdf');
+    } finally {
+      Object.defineProperty(URL, 'createObjectURL', {
+        configurable: true,
+        writable: true,
+        value: originalCreateObjectURL,
+      });
+      Object.defineProperty(URL, 'revokeObjectURL', {
+        configurable: true,
+        writable: true,
+        value: originalRevokeObjectURL,
+      });
+    }
+  });
+
+  describe('multi-tab editor leases', () => {
+    beforeEach(() => {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+    });
+
+    it('getEditorTabId persists per-tab UUID in sessionStorage, replaces prototype keys, and falls back when sessionStorage throws', () => {
+      const id1 = getEditorTabId();
+      expect(id1).toBeTruthy();
+      expect(window.sessionStorage.getItem(EDITOR_TAB_ID_SESSION_KEY)).toBe(id1);
+      expect(getEditorTabId()).toBe(id1);
+
+      window.sessionStorage.setItem(EDITOR_TAB_ID_SESSION_KEY, 'constructor');
+      const replaced = getEditorTabId();
+      expect(replaced).not.toBe('constructor');
+      expect(window.sessionStorage.getItem(EDITOR_TAB_ID_SESSION_KEY)).toBe(replaced);
+
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('sessionStorage blocked');
+      });
+      const fallbackA = getEditorTabId();
+      const fallbackB = getEditorTabId();
+      expect(fallbackA).toBeTruthy();
+      expect(fallbackA).toBe(fallbackB);
+    });
+
+    it('tracks per-tab leases independently, honors excludeTabId, prunes expired leases, and removes key when empty', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+
+      touchEditorLease('tab-1');
+      touchEditorLease('tab-2');
+      // Prototype keys are ignored
+      touchEditorLease('__proto__');
+      touchEditorLease('constructor');
+
+      const rawMap = window.localStorage.getItem(EDITOR_LEASE_STORAGE_KEY);
+      expect(rawMap).toBeTruthy();
+      expect(Object.keys(JSON.parse(rawMap!))).toEqual(['tab-1', 'tab-2']);
+
+      expect(hasActiveEditorLease()).toBe(true);
+      expect(hasActiveEditorLease({ excludeTabId: 'tab-1' })).toBe(true);
+      expect(hasActiveEditorLease({ excludeTabId: 'tab-2' })).toBe(true);
+
+      // Clearing tab-1 preserves tab-2
+      clearEditorLease('tab-1');
+      expect(hasActiveEditorLease()).toBe(true);
+      expect(hasActiveEditorLease({ excludeTabId: 'tab-2' })).toBe(false);
+      expect(hasActiveEditorLease({ excludeTabId: 'tab-1' })).toBe(true);
+
+      // Clearing tab-2 removes storage key cleanly
+      clearEditorLease('tab-2');
+      expect(hasActiveEditorLease()).toBe(false);
+      expect(window.localStorage.getItem(EDITOR_LEASE_STORAGE_KEY)).toBeNull();
+
+      // TTL pruning at EDITOR_LEASE_TTL_MS boundary
+      touchEditorLease('tab-old');
+      vi.advanceTimersByTime(EDITOR_LEASE_TTL_MS - 1);
+      expect(hasActiveEditorLease()).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(hasActiveEditorLease()).toBe(false);
+    });
+
+    it('handles legacy numeric timestamps and corrupt/prototype-key JSON in EDITOR_LEASE_STORAGE_KEY', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-11-29T12:00:00Z'));
+
+      // Fresh legacy numeric lease blocks GC even when excludeTabId is passed
+      window.localStorage.setItem(EDITOR_LEASE_STORAGE_KEY, String(Date.now()));
+      expect(hasActiveEditorLease()).toBe(true);
+      expect(hasActiveEditorLease({ excludeTabId: 'tab-1' })).toBe(true);
+
+      // Expired legacy numeric lease does not block GC
+      vi.advanceTimersByTime(EDITOR_LEASE_TTL_MS);
+      expect(hasActiveEditorLease()).toBe(false);
+
+      // Corrupt JSON & prototype keys in raw storage do not throw or leak
+      window.localStorage.setItem(EDITOR_LEASE_STORAGE_KEY, '{not-json');
+      expect(hasActiveEditorLease()).toBe(false);
+
+      window.localStorage.setItem(
+        EDITOR_LEASE_STORAGE_KEY,
+        `{"__proto__":${Date.now()},"constructor":${Date.now()},"prototype":${Date.now()}}`
+      );
+      expect(hasActiveEditorLease()).toBe(false);
+    });
   });
 });

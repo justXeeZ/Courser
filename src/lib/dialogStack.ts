@@ -18,7 +18,3 @@ export function removeDialog(id: string): void {
 export function isTopmostDialog(id: string): boolean {
   return openDialogIds.length > 0 && openDialogIds[openDialogIds.length - 1] === id;
 }
-
-export function hasOpenDialogs(): boolean {
-  return openDialogIds.length > 0;
-}

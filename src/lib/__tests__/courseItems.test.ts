@@ -4,8 +4,9 @@ import {
   getAllItemRefs,
   getTrackableItems,
   isLeafChapter,
+  isSupplementTrackable,
 } from '@/lib/courseItems';
-import type { CourseTree } from '@/types/course';
+import type { CourseTree, Supplement } from '@/types/course';
 
 const sampleCourse: CourseTree = {
   slug: 'cs101-intro',
@@ -103,6 +104,16 @@ describe('courseItems utilities', () => {
         chapterTitle: '2. Capstone Lab',
       },
     ]);
+  });
+
+  it('treats supplements as trackable unless trackable is explicitly false', () => {
+    const omitted: Pick<Supplement, 'trackable'> = {};
+    const enabled: Pick<Supplement, 'trackable'> = { trackable: true };
+    const disabled: Pick<Supplement, 'trackable'> = { trackable: false };
+
+    expect(isSupplementTrackable(omitted)).toBe(true);
+    expect(isSupplementTrackable(enabled)).toBe(true);
+    expect(isSupplementTrackable(disabled)).toBe(false);
   });
 
   it('returns every node on the spine top-to-bottom via getOrderedCourseItems', async () => {

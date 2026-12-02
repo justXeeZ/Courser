@@ -6,9 +6,9 @@ import {
   Info,
   Layers,
   Link2,
-  Sparkles,
   Tag,
 } from 'lucide-react';
+import { BRAND } from '@/config/brand';
 import {
   findCourseItem,
   isLeafChapter,
@@ -16,15 +16,20 @@ import {
   type CourseItem,
 } from '@/lib/courseItems';
 import { formatChapterPositionTag, formatLessonPositionTag } from '@/lib/courseIds';
-import { computeChapterStats, computeSpineSupplementStats } from '@/store/useProgressStore';
+import { normalizeSafeHttpUrl } from '@/lib/materialValidation';
+import {
+  computeChapterStats,
+  computeSpineSupplementStats,
+  type ProgressStats,
+} from '@/store/useProgressStore';
 import type {
-  CourseStats,
   CourseTree,
   CustomField,
   LessonResource,
   LessonStatus,
   SpineSupplement,
 } from '@/types/course';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DrawerChildList, type DrawerChildItem } from '@/components/DrawerChildList';
 import { DrawerNavFooter } from '@/components/DrawerNavFooter';
 import { DrawerShell } from '@/components/DrawerShell';
@@ -44,7 +49,7 @@ interface ChildListDescriptor {
   key: string;
   title: string;
   accent: DrawerAccent;
-  icon: 'layers' | 'sparkles';
+  icon: 'layers';
   items: DrawerChildItem[];
 }
 
@@ -61,7 +66,7 @@ interface ItemDrawerDescriptor {
   showInformationalPill: boolean;
   progress?: {
     label: string;
-    stats: CourseStats;
+    stats: ProgressStats;
   };
   customFields: CustomField[];
   prerequisites: string[];
@@ -115,7 +120,7 @@ const ACCENT_STYLES: Record<
   },
   peach: {
     iconText: 'text-[var(--accent-peach)]',
-    breadcrumbHover: 'hover:text-[var(--accent-purple)]',
+    breadcrumbHover: 'hover:text-[var(--accent-peach)]',
     tagClass:
       'border-[var(--tag-peach-border)] bg-[var(--tag-peach-bg)] text-[var(--tag-peach-text)]',
     notesBorderLeft: 'border-l-[var(--accent-peach)]',
@@ -130,18 +135,6 @@ const ACCENT_STYLES: Record<
     progressFill: 'bg-[var(--accent-teal)]',
   },
 };
-
-function getSafeExternalUrl(raw: string): string | null {
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.href;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
 
 function toChildSupplements(
   supplements: { id: string; title: string; summary: string; trackable?: boolean }[]
@@ -178,7 +171,7 @@ function resolveDescriptor(
         key: 'chapter-supplements',
         title: 'Child Supplements',
         accent: 'teal',
-        icon: 'sparkles',
+        icon: 'layers',
         items: toChildSupplements(chapter.supplements ?? []),
       });
     }
@@ -247,7 +240,7 @@ function resolveDescriptor(
       showMaterialsSection: true,
       materialsHeading: 'Lesson Materials & Resources',
       materialsEmptyText: 'No resources linked for this sub-lesson yet.',
-      notesTabLabel: 'Study Notes',
+      notesTabLabel: 'Notes',
       notesHeading: 'Key Study Notes',
       notes: lesson.notes,
       notesEmptyText:
@@ -327,7 +320,7 @@ function ProgressSummaryCard({
   barColorClass,
 }: {
   label: string;
-  stats: CourseStats;
+  stats: ProgressStats;
   barColorClass: string;
 }) {
   return (
@@ -359,83 +352,110 @@ function ProgressSummaryCard({
 }
 
 function CustomFieldsSection({ fields }: { fields: CustomField[] }) {
+  const [pendingLinkField, setPendingLinkField] = useState<{
+    label: string;
+    url: string;
+  } | null>(null);
+
   if (fields.length === 0) return null;
 
   return (
-    <ul className="mb-5 space-y-2">
-      {fields.map((field, idx) => {
-        const safeUrl = field.type === 'link' ? getSafeExternalUrl(field.value) : null;
+    <>
+      <ul className="mb-5 space-y-2">
+        {fields.map((field, idx) => {
+          const safeUrl =
+            field.type === 'link' ? normalizeSafeHttpUrl(field.value) : null;
 
-        if (field.type === 'link' && safeUrl) {
-          return (
-            <li key={`${field.label}-${idx}`}>
-              <a
-                href={safeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group inline-flex max-w-full items-start gap-2.5 text-left"
-              >
-                <ExternalLink
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-teal)]"
+          if (field.type === 'link' && safeUrl) {
+            return (
+              <li key={`${field.label}-${idx}`}>
+                <button
+                  type="button"
+                  onClick={() => setPendingLinkField({ label: field.label, url: safeUrl })}
+                  className="group inline-flex max-w-full items-start gap-2.5 text-left"
+                >
+                  <ExternalLink
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-teal)]"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-[var(--text-secondary)] group-hover:underline">
+                      {field.label}
+                    </span>
+                    <span className="block truncate text-xs text-[var(--accent-teal)] group-hover:underline">
+                      {field.value}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          }
+
+          if (field.type === 'badge') {
+            return (
+              <li key={`${field.label}-${idx}`} className="flex items-center gap-2.5">
+                <Tag
+                  className="h-4 w-4 shrink-0 text-[var(--accent-teal)]"
                   aria-hidden="true"
                 />
-                <span className="min-w-0">
-                  <span className="block text-xs font-semibold text-[var(--text-secondary)] group-hover:underline">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-secondary)]">
                     {field.label}
                   </span>
-                  <span className="block truncate text-xs text-[var(--accent-teal)] group-hover:underline">
+                  <span className="rounded border border-[var(--tag-teal-border)] bg-[var(--tag-teal-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--tag-teal-text)]">
                     {field.value}
                   </span>
-                </span>
-              </a>
-            </li>
-          );
-        }
+                </div>
+              </li>
+            );
+          }
 
-        if (field.type === 'badge') {
+          const FieldIcon =
+            field.type === 'date'
+              ? Calendar
+              : field.type === 'link'
+                ? ExternalLink
+                : AlignLeft;
+
           return (
-            <li key={`${field.label}-${idx}`} className="flex items-center gap-2.5">
-              <Tag
-                className="h-4 w-4 shrink-0 text-[var(--accent-teal)]"
+            <li key={`${field.label}-${idx}`} className="flex items-start gap-2.5">
+              <FieldIcon
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-teal)]"
                 aria-hidden="true"
               />
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-semibold text-[var(--text-secondary)]">
                   {field.label}
-                </span>
-                <span className="rounded border border-[var(--tag-teal-border)] bg-[var(--tag-teal-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--tag-teal-text)]">
+                </div>
+                <div className="break-words text-sm font-medium text-[var(--text-primary)]">
                   {field.value}
-                </span>
+                </div>
               </div>
             </li>
           );
+        })}
+      </ul>
+
+      <ConfirmDialog
+        open={Boolean(pendingLinkField)}
+        variant="external"
+        title={`Leaving ${BRAND.shortName}?`}
+        description={
+          pendingLinkField
+            ? `You are about to open "${pendingLinkField.label}" in a new browser tab outside ${BRAND.shortName}.`
+            : ''
         }
-
-        const FieldIcon =
-          field.type === 'date'
-            ? Calendar
-            : field.type === 'link'
-              ? ExternalLink
-              : AlignLeft;
-
-        return (
-          <li key={`${field.label}-${idx}`} className="flex items-start gap-2.5">
-            <FieldIcon
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-teal)]"
-              aria-hidden="true"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-[var(--text-secondary)]">
-                {field.label}
-              </div>
-              <div className="break-words text-sm font-medium text-[var(--text-primary)]">
-                {field.value}
-              </div>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+        targetUrl={pendingLinkField?.url}
+        confirmLabel="Open in new tab"
+        onConfirm={() => {
+          if (pendingLinkField) {
+            window.open(pendingLinkField.url, '_blank', 'noopener,noreferrer');
+          }
+          setPendingLinkField(null);
+        }}
+        onCancel={() => setPendingLinkField(null)}
+      />
+    </>
   );
 }
 
@@ -485,7 +505,7 @@ export function CourseItemDrawer({
     .filter((entry): entry is CourseItem => Boolean(entry));
 
   const tabButtonClass = (selected: boolean) =>
-    `rounded-md border px-2.5 py-1 text-sm font-medium transition-colors ${
+    `rounded-md border px-2.5 py-1 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] ${
       selected
         ? 'border-[var(--solid-bg)] bg-[var(--solid-bg)] text-[var(--solid-text)]'
         : 'border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
@@ -648,12 +668,11 @@ export function CourseItemDrawer({
 
       {descriptor.childLists.map((list, idx) => {
         const listAccent = ACCENT_STYLES[list.accent];
-        const IconComp = list.icon === 'sparkles' ? Sparkles : Layers;
         return (
           <DrawerChildList
             key={list.key}
             title={list.title}
-            icon={<IconComp className={`h-3.5 w-3.5 shrink-0 ${listAccent.iconText}`} />}
+            icon={<Layers className={`h-3.5 w-3.5 shrink-0 ${listAccent.iconText}`} />}
             items={list.items}
             statuses={statuses}
             onSelectItem={onSelectItem}

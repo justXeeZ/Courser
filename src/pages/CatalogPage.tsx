@@ -56,7 +56,7 @@ export function CatalogPage() {
             <div className="flex min-w-0 gap-6 overflow-x-auto sm:gap-8" role="tablist">
               {(
                 [
-                  { id: 'all', label: BRAND.shortName },
+                  { id: 'all', label: 'All Courses' },
                   { id: 'bookmarked', label: 'Bookmarked' },
                   { id: 'in-progress', label: 'In Progress' },
                 ] as const
@@ -95,7 +95,9 @@ export function CatalogPage() {
             <p className="mb-5 text-xs text-[var(--text-secondary)]">
               {courses.length === 0
                 ? 'Create your own college course tree or restore the default sample courses.'
-                : 'Open any course tree to start tracking lessons or click the bookmark icon on a card.'}
+                : activeTab === 'bookmarked'
+                  ? 'Click the bookmark icon on any course card to save it here for quick access.'
+                  : 'Open any course tree and start tracking lessons to see it here.'}
             </p>
             {courses.length === 0 && (
               <div className="flex flex-wrap items-center justify-center gap-2.5">

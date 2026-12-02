@@ -4,8 +4,13 @@ import {
   uint8ArrayToBase64,
   type CourseAttachment,
 } from '@/lib/courseExchange';
-import { getFile, putFile } from '@/lib/fileStore';
-import { extractExtension, validateMaterialFile } from '@/lib/materialValidation';
+import { blobToUint8Array } from '@/lib/fileRead';
+import { deleteFile, getFile, putFile } from '@/lib/fileStore';
+import {
+  MAX_IMPORT_FILE_BYTES,
+  isAllowedRasterImage,
+  validateMaterialFile,
+} from '@/lib/materialValidation';
 import {
   AssessmentSchema,
   type AssessmentData,
@@ -15,16 +20,6 @@ import {
 
 export const ASSESSMENT_EXPORT_FORMAT = 'college-assessment' as const;
 export const ASSESSMENT_EXPORT_VERSION = 1 as const;
-
-const IMAGE_EXTENSIONS = new Set([
-  '.png',
-  '.jpg',
-  '.jpeg',
-  '.webp',
-  '.gif',
-  '.bmp',
-  '.avif',
-]);
 
 export type AssessmentAttachment = CourseAttachment;
 
@@ -56,21 +51,6 @@ export type AssessmentImportResult =
       warnings: string[];
     }
   | { ok: false; error: string };
-
-async function blobToUint8Array(blob: Blob): Promise<Uint8Array> {
-  if (typeof blob.arrayBuffer === 'function') {
-    return new Uint8Array(await blob.arrayBuffer());
-  }
-  if (typeof FileReader !== 'undefined') {
-    return new Promise<Uint8Array>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
-      reader.onerror = () => reject(reader.error ?? new Error('Failed to read Blob.'));
-      reader.readAsArrayBuffer(blob);
-    });
-  }
-  return new Uint8Array(await new Response(blob).arrayBuffer());
-}
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -161,13 +141,11 @@ export async function buildAssessmentExport(
   };
 }
 
-const MAX_ASSESSMENT_JSON_CHARS = 50 * 1024 * 1024; // 50 MB guard
-
 export async function parseAssessmentImport(
   jsonText: string,
   courseCode?: string
 ): Promise<AssessmentImportResult> {
-  if (jsonText.length > MAX_ASSESSMENT_JSON_CHARS) {
+  if (jsonText.length > MAX_IMPORT_FILE_BYTES) {
     return {
       ok: false,
       error: 'Assessment JSON exceeds the 50 MB import size limit.',
@@ -255,6 +233,7 @@ export async function parseAssessmentImport(
   const targetCourseCode = courseCode?.trim() || 'COURSE';
   const attachmentMap = buildAttachmentMap(rawAttachments);
   const storedRefsByOldId = new Map<string, StoredFileRef>();
+  const createdFileIds: string[] = [];
 
   async function resolveQuestionImageFile(
     oldFileRef: StoredFileRef,
@@ -271,7 +250,7 @@ export async function parseAssessmentImport(
       return null;
     }
 
-    let bytes: Uint8Array;
+    let bytes: Uint8Array<ArrayBuffer>;
     try {
       bytes = base64ToUint8Array(attachment.dataBase64);
     } catch {
@@ -293,16 +272,15 @@ export async function parseAssessmentImport(
       return null;
     }
 
-    const normalizedMime = mimeType.split(';')[0].trim().toLowerCase();
-    const ext = extractExtension(name);
-    if (!normalizedMime.startsWith('image/') && !IMAGE_EXTENSIONS.has(ext)) {
+    if (!isAllowedRasterImage(name, mimeType)) {
       warnings.push(`${contextLabel}: attachment is not a supported image.`);
       return null;
     }
 
     const newFileId = deriveFileId(targetCourseCode);
-    const blob = new Blob([new Uint8Array(bytes)], { type: mimeType });
+    const blob = new Blob([bytes], { type: mimeType });
     await putFile(newFileId, blob, name, mimeType);
+    createdFileIds.push(newFileId);
 
     const newFileRef: StoredFileRef = {
       id: newFileId,
@@ -316,47 +294,57 @@ export async function parseAssessmentImport(
   }
 
   const nextQuestions: AssessmentQuestion[] = [];
-  for (let qIdx = 0; qIdx < validated.data.questions.length; qIdx += 1) {
-    const question = validated.data.questions[qIdx];
-    if (!question.header.imageFile) {
-      nextQuestions.push(question);
-      continue;
-    }
+  try {
+    for (let qIdx = 0; qIdx < validated.data.questions.length; qIdx += 1) {
+      const question = validated.data.questions[qIdx];
+      if (!question.header.imageFile) {
+        nextQuestions.push(question);
+        continue;
+      }
 
-    const nextImageFile = await resolveQuestionImageFile(
-      question.header.imageFile,
-      `Question ${qIdx + 1} image "${question.header.imageFile.name}"`
-    );
-
-    if (nextImageFile) {
-      nextQuestions.push({
-        ...question,
-        header: {
-          ...question.header,
-          imageFile: nextImageFile,
-        },
-      });
-      continue;
-    }
-
-    const hasFallbackHeader =
-      Boolean(question.header.text && question.header.text.trim().length > 0) ||
-      Boolean(question.header.imageUrl);
-
-    if (hasFallbackHeader) {
-      const { imageFile: _droppedImageFile, ...restHeader } = question.header;
-      nextQuestions.push({
-        ...question,
-        header: restHeader,
-      });
-    } else {
-      warnings.push(
-        `Dropped image-only question ${qIdx + 1}: no text or fallback image URL remains.`
+      const nextImageFile = await resolveQuestionImageFile(
+        question.header.imageFile,
+        `Question ${qIdx + 1} image "${question.header.imageFile.name}"`
       );
+
+      if (nextImageFile) {
+        nextQuestions.push({
+          ...question,
+          header: {
+            ...question.header,
+            imageFile: nextImageFile,
+          },
+        });
+        continue;
+      }
+
+      const hasFallbackHeader =
+        Boolean(question.header.text && question.header.text.trim().length > 0) ||
+        Boolean(question.header.imageUrl);
+
+      if (hasFallbackHeader) {
+        const { imageFile: _droppedImageFile, ...restHeader } = question.header;
+        nextQuestions.push({
+          ...question,
+          header: restHeader,
+        });
+      } else {
+        warnings.push(
+          `Dropped image-only question ${qIdx + 1}: no text or fallback image URL remains.`
+        );
+      }
     }
+  } catch (err) {
+    await Promise.allSettled(createdFileIds.map((id) => deleteFile(id)));
+    const message =
+      err instanceof Error
+        ? err.message
+        : 'Unable to store imported image attachments in browser storage.';
+    return { ok: false, error: message };
   }
 
   if (nextQuestions.length === 0) {
+    await Promise.allSettled(createdFileIds.map((id) => deleteFile(id)));
     return {
       ok: false,
       error: warnings[0] ?? 'No valid questions remain in assessment.',

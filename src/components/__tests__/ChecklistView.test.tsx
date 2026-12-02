@@ -133,8 +133,22 @@ describe('ChecklistView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Midterm Checkpoint' }));
     expect(onSelectSupplement).toHaveBeenCalledWith('demo201-s1-midterm-checkpoint');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle done for Office Hours Prep' }));
+    const supToggleBtn = screen.getByRole('button', {
+      name: 'Toggle done for Office Hours Prep',
+    });
+    expect(supToggleBtn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
+    fireEvent.click(supToggleBtn);
     expect(onToggleDone).toHaveBeenCalledWith('demo201-s1-s1-office-hours-prep');
+
+    const lessonToggleBtn = screen.getByRole('button', {
+      name: `Toggle done for ${demoCourse.chapters[0].lessons[0].title}`,
+    });
+    expect(lessonToggleBtn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
+
+    const collapseBtn = screen.getByRole('button', {
+      name: `Collapse ${demoCourse.chapters[0].title}`,
+    });
+    expect(collapseBtn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
   });
 
   it('strikes through parent chapter and parent spine supplement titles when all trackable children are done', () => {

@@ -1,5 +1,7 @@
 import type { ResourceKind } from '@/types/course';
 
+export const MAX_IMPORT_FILE_BYTES = 50 * 1024 * 1024; // 50 MB import guard
+
 export const DANGEROUS_EXTENSIONS = [
   '.exe',
   '.bat',
@@ -21,6 +23,12 @@ export const DANGEROUS_EXTENSIONS = [
   '.html',
   '.htm',
   '.xhtml',
+  '.xml',
+  '.xsl',
+  '.xslt',
+  '.mhtml',
+  '.mht',
+  '.shtml',
   '.svg',
   '.svgz',
 ] as const;
@@ -28,7 +36,12 @@ export const DANGEROUS_EXTENSIONS = [
 export const DANGEROUS_MIME_TYPES = [
   'text/html',
   'application/xhtml+xml',
+  'text/xml',
+  'application/xml',
+  'text/xsl',
+  'application/xslt+xml',
   'image/svg+xml',
+  'image/svg',
   'application/x-msdownload',
   'application/x-executable',
   'application/x-dosexec',
@@ -41,6 +54,74 @@ export const DANGEROUS_MIME_TYPES = [
 
 const DANGEROUS_EXTENSIONS_SET = new Set<string>(DANGEROUS_EXTENSIONS);
 const DANGEROUS_MIME_TYPES_SET = new Set<string>(DANGEROUS_MIME_TYPES);
+
+export const BLOCKED_INLINE_EXTENSIONS = new Set<string>([
+  '.svg',
+  '.svgz',
+  '.html',
+  '.htm',
+  '.xhtml',
+  '.xml',
+  '.xsl',
+  '.xslt',
+  '.mhtml',
+  '.mht',
+  '.shtml',
+]);
+
+export const BLOCKED_INLINE_MIME_TYPES = new Set<string>([
+  'image/svg+xml',
+  'image/svg',
+  'text/html',
+  'application/xhtml+xml',
+  'text/xml',
+  'application/xml',
+  'text/xsl',
+  'application/xslt+xml',
+]);
+
+export const RASTER_IMAGE_EXTENSIONS = new Set<string>([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.gif',
+  '.bmp',
+  '.avif',
+]);
+
+export const RASTER_IMAGE_MIME_TYPES = new Set<string>([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/gif',
+  'image/bmp',
+  'image/x-ms-bmp',
+  'image/avif',
+]);
+
+export function isAllowedRasterImage(fileName: string, mimeType?: string): boolean {
+  const ext = extractExtension(fileName);
+  const normalizedMime = (mimeType || '').split(';')[0].trim().toLowerCase();
+
+  if (
+    (ext && (BLOCKED_INLINE_EXTENSIONS.has(ext) || DANGEROUS_EXTENSIONS_SET.has(ext))) ||
+    (normalizedMime &&
+      (BLOCKED_INLINE_MIME_TYPES.has(normalizedMime) || DANGEROUS_MIME_TYPES_SET.has(normalizedMime)))
+  ) {
+    return false;
+  }
+
+  if (normalizedMime && normalizedMime !== 'application/octet-stream') {
+    if (!RASTER_IMAGE_MIME_TYPES.has(normalizedMime)) {
+      return false;
+    }
+    return !ext || RASTER_IMAGE_EXTENSIONS.has(ext);
+  }
+
+  return RASTER_IMAGE_EXTENSIONS.has(ext);
+}
 
 export const EXPECTED_EXTENSIONS_BY_KIND: Record<ResourceKind, readonly string[]> = {
   slides: ['.pdf', '.ppt', '.pptx', '.key', '.odp'],
@@ -195,4 +276,8 @@ export function isSafeHttpUrl(raw?: string): raw is string {
   } catch {
     return false;
   }
+}
+
+export function normalizeSafeHttpUrl(raw?: string): string | null {
+  return isSafeHttpUrl(raw) ? raw.trim() : null;
 }

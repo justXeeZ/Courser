@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ASSESSMENT_EXPORT_FORMAT,
   ASSESSMENT_EXPORT_VERSION,
@@ -7,6 +7,7 @@ import {
 } from '@/lib/assessmentExchange';
 import { uint8ArrayToBase64 } from '@/lib/courseExchange';
 import { deleteFile, getFile, listFileIds, putFile } from '@/lib/fileStore';
+import { MAX_IMPORT_FILE_BYTES } from '@/lib/materialValidation';
 import type { AssessmentData } from '@/types/course';
 
 async function readBlobBytes(blob: Blob): Promise<Uint8Array> {
@@ -25,6 +26,10 @@ describe('assessmentExchange', () => {
   beforeEach(async () => {
     const ids = await listFileIds();
     await Promise.all(ids.map((id) => deleteFile(id)));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('exports and round-trips .assessment.json envelope with >64 KiB image attachments and deduplicated shared images', async () => {
@@ -537,5 +542,127 @@ describe('assessmentExchange', () => {
       );
       expect(res.ok).toBe(false);
     }
+  });
+
+  it('rejects oversized assessment JSON before calling JSON.parse', async () => {
+    const parseSpy = vi.spyOn(JSON, 'parse');
+    const oversized = ' '.repeat(MAX_IMPORT_FILE_BYTES + 1);
+    const res = await parseAssessmentImport(oversized);
+    expect(res).toEqual({
+      ok: false,
+      error: 'Assessment JSON exceeds the 50 MB import size limit.',
+    });
+    expect(parseSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejects image/svg spoofed image attachments and rolls back IDB files on mid-import putFile failure', async () => {
+    const svgRes = await parseAssessmentImport(
+      JSON.stringify({
+        format: ASSESSMENT_EXPORT_FORMAT,
+        version: ASSESSMENT_EXPORT_VERSION,
+        exportedAt: '2026-11-29T00:00:00.000Z',
+        assessment: {
+          mode: 'exam',
+          questions: [
+            {
+              id: 'q1',
+              type: 'true-false',
+              header: {
+                imageFile: {
+                  id: 'cs101-file-11111111',
+                  name: 'spoof.png',
+                  mimeType: 'image/svg',
+                  sizeBytes: 10,
+                },
+              },
+              correctIndices: [0],
+            },
+          ],
+        },
+        attachments: [
+          {
+            id: 'cs101-file-11111111',
+            name: 'spoof.png',
+            mimeType: 'image/svg',
+            sizeBytes: 10,
+            dataBase64: btoa('<svg/>'),
+          },
+        ],
+      })
+    );
+    expect(svgRes.ok).toBe(false);
+    expect(await listFileIds()).toEqual([]);
+
+    const twoImages = JSON.stringify({
+      format: ASSESSMENT_EXPORT_FORMAT,
+      version: ASSESSMENT_EXPORT_VERSION,
+      exportedAt: '2026-11-29T00:00:00.000Z',
+      assessment: {
+        mode: 'exam',
+        questions: [
+          {
+            id: 'q1',
+            type: 'true-false',
+            header: {
+              text: 'Q1',
+              imageFile: {
+                id: 'cs101-file-aaaaaaaa',
+                name: 'one.png',
+                mimeType: 'image/png',
+                sizeBytes: 4,
+              },
+            },
+            correctIndices: [0],
+          },
+          {
+            id: 'q2',
+            type: 'true-false',
+            header: {
+              text: 'Q2',
+              imageFile: {
+                id: 'cs101-file-bbbbbbbb',
+                name: 'two.png',
+                mimeType: 'image/png',
+                sizeBytes: 4,
+              },
+            },
+            correctIndices: [1],
+          },
+        ],
+      },
+      attachments: [
+        {
+          id: 'cs101-file-aaaaaaaa',
+          name: 'one.png',
+          mimeType: 'image/png',
+          sizeBytes: 4,
+          dataBase64: btoa('PNG1'),
+        },
+        {
+          id: 'cs101-file-bbbbbbbb',
+          name: 'two.png',
+          mimeType: 'image/png',
+          sizeBytes: 4,
+          dataBase64: btoa('PNG2'),
+        },
+      ],
+    });
+
+    let putCalls = 0;
+    const origPut = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+      this: IDBObjectStore,
+      ...args: Parameters<IDBObjectStore['put']>
+    ) {
+      putCalls += 1;
+      if (putCalls === 2) {
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      }
+      return origPut.apply(this, args);
+    });
+
+    const rollbackRes = await parseAssessmentImport(twoImages, 'CS101');
+    expect(rollbackRes.ok).toBe(false);
+    expect(await listFileIds()).toEqual([]);
   });
 });

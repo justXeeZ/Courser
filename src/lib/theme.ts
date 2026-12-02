@@ -1,10 +1,7 @@
 export const ROADMAP_COLORS = {
   chapterFill: '#fde68a',
-  chapterHover: '#fcd34d',
   lessonFill: '#fad2c6',
-  lessonHover: '#f5b5a2',
   supplementFill: '#ccfbf1',
-  supplementHover: '#99f6e4',
   nodeStroke: '#000000',
   nodeText: '#000000',
   edgeBlue: '#7c3aed',
@@ -15,7 +12,16 @@ export const ROADMAP_COLORS = {
   statusDoneBadgeFill: '#15803d',
   statusLearningBadgeFill: '#7c3aed',
   statusDefaultBadgeFill: '#0f172b',
-  darkNavBg: '#0f172b',
+  badgeInk: '#ffffff',
+} as const;
+
+export const DARK_ROADMAP_SVG_COLORS = {
+  chapterFill: '#f5cf6b',
+  lessonFill: '#f2a891',
+  supplementFill: '#99f6e4',
+  nodeStroke: '#cbd5e1',
+  edgeBlue: '#a78bfa',
+  surfaceBg: '#121926',
 } as const;
 
 export const RESOURCE_BADGE_STYLES = {
@@ -60,5 +66,3 @@ export const RESOURCE_BADGE_STYLES = {
     className: 'bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white',
   },
 } as const;
-
-export type ResourceKindKey = keyof typeof RESOURCE_BADGE_STYLES;

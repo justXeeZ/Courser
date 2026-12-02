@@ -2,7 +2,14 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Download, FileUp, Upload, X } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { useDialogFocus } from '@/hooks/useDialogFocus';
+import { ModalShell } from '@/components/ModalShell';
+import { Button } from '@/components/ui/Button';
+import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
+import { FormField } from '@/components/ui/FormField';
+import { fieldInputClass } from '@/components/ui/formFieldStyles';
+import { downloadBlob } from '@/lib/browserDownload';
+import { readBlobAsText } from '@/lib/fileRead';
+import { MAX_IMPORT_FILE_BYTES } from '@/lib/materialValidation';
 import { useProgress } from '@/store/useProgressStore';
 
 interface ProgressBackupDialogProps {
@@ -28,24 +35,17 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
   const [importNotice, setImportNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
 
-  const dialogRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
 
+  const courseSlug = course?.slug;
+
   useEffect(() => {
     if (open) {
-      setScope(course ? 'course' : 'all');
+      setScope(courseSlug ? 'course' : 'all');
       setImportNotice(null);
     }
-  }, [open, course]);
-
-  useDialogFocus({
-    isOpen: open && !confirmRestoreOpen,
-    containerRef: dialogRef,
-    onEscape: onClose,
-  });
-
-  if (!open) return null;
+  }, [open, courseSlug]);
 
   const isCourseScope = Boolean(course && scope === 'course');
 
@@ -54,29 +54,27 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
     const filename =
       isCourseScope && course ? `${course.slug}-progress.json` : BRAND.progressBackupFilename;
     const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(blob, filename);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImportText(reader.result);
-        setImportNotice(null);
-      }
-    };
-    reader.onerror = () => {
-      setImportNotice({ ok: false, text: 'Could not read the selected file.' });
-    };
-    reader.readAsText(file);
     e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      setImportNotice({
+        ok: false,
+        text: 'Progress backup JSON file exceeds the 50 MB import size limit.',
+      });
+      return;
+    }
+    try {
+      const text = await readBlobAsText(file);
+      setImportText(text);
+      setImportNotice(null);
+    } catch {
+      setImportNotice({ ok: false, text: 'Could not read the selected file.' });
+    }
   };
 
   const handleImportSubmit = () => {
@@ -107,117 +105,113 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-modal)] p-4 backdrop-blur-[1px]"
-        onClick={onClose}
+      <ModalShell
+        open={open}
+        onClose={onClose}
+        ariaLabelledBy={titleId}
+        maxWidthClass="max-w-md"
+        panelClassName="rounded-xl p-5"
       >
-        <div
-          ref={dialogRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          tabIndex={-1}
-          className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 text-[var(--text-primary)] shadow-2xl"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 id={titleId} className="text-base font-bold text-[var(--text-primary)]">
-              Backup &amp; Restore Progress
-            </h2>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close backup dialog"
-              className="rounded-md bg-[var(--surface-2)] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          {course && (
-            <div
-              role="tablist"
-              aria-label="Backup scope"
-              className="mb-3 grid grid-cols-2 gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-2)] p-1"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={scope === 'course'}
-                onClick={() => {
-                  setScope('course');
-                  setImportNotice(null);
-                }}
-                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                  scope === 'course'
-                    ? 'bg-[var(--solid-bg)] text-[var(--solid-text)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                This Course ({course.code})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={scope === 'all'}
-                onClick={() => {
-                  setScope('all');
-                  setImportNotice(null);
-                }}
-                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                  scope === 'all'
-                    ? 'bg-[var(--solid-bg)] text-[var(--solid-text)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                All Courses
-              </button>
-            </div>
-          )}
-
-          <p className="mb-4 text-xs text-[var(--text-secondary)]">
-            {isCourseScope && course
-              ? `Export or restore progress, bookmark, and assessment scores for ${course.code} only.`
-              : 'Your progress is saved locally in this browser. Export a JSON backup to transfer across devices or keep a semester copy.'}
-          </p>
-
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 id={titleId} className="text-base font-bold text-[var(--text-primary)]">
+            Backup &amp; Restore Progress
+          </h2>
           <button
             type="button"
-            onClick={handleDownload}
-            className="mb-4 inline-flex w-full items-center justify-center gap-2 rounded-md bg-[var(--cta-bg)] px-3 py-2 text-sm font-medium text-[var(--cta-text)] hover:bg-[var(--cta-bg-hover)]"
+            onClick={onClose}
+            aria-label="Close backup dialog"
+            className={`${TOUCH_TARGET_44_CLASS} rounded-md bg-[var(--surface-2)] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
           >
-            <Download className="h-4 w-4" />
-            {isCourseScope && course
-              ? `Download ${course.code} Progress JSON`
-              : 'Download Progress JSON'}
+            <X className="h-4 w-4" />
           </button>
+        </div>
 
-          <div className="border-t border-[var(--border-subtle)] pt-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <label
-                htmlFor="import-progress-json"
-                className="block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Restore from JSON
-              </label>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json"
-                onChange={handleFileChange}
-                className="hidden"
-                aria-label="Upload progress JSON file"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface-2)] px-2 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
-              >
-                <FileUp className="h-3.5 w-3.5" />
-                Upload .json
-              </button>
-            </div>
+        {course && (
+          <div
+            role="tablist"
+            aria-label="Backup scope"
+            className="mb-3 grid grid-cols-2 gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-2)] p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={scope === 'course'}
+              onClick={() => {
+                setScope('course');
+                setImportNotice(null);
+              }}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] ${
+                scope === 'course'
+                  ? 'bg-[var(--solid-bg)] text-[var(--solid-text)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              This Course ({course.code})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={scope === 'all'}
+              onClick={() => {
+                setScope('all');
+                setImportNotice(null);
+              }}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] ${
+                scope === 'all'
+                  ? 'bg-[var(--solid-bg)] text-[var(--solid-text)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              All Courses
+            </button>
+          </div>
+        )}
 
+        <p className="mb-4 text-xs text-[var(--text-secondary)]">
+          {isCourseScope && course
+            ? `Export or restore progress, bookmark, and assessment scores for ${course.code} only.`
+            : 'Your progress is saved locally in this browser. Export a JSON backup to transfer across devices or keep a semester copy.'}
+        </p>
+
+        <Button
+          variant="primary"
+          size="md"
+          onClick={handleDownload}
+          className="mb-4 w-full gap-2 py-2"
+        >
+          <Download className="h-4 w-4" />
+          {isCourseScope && course
+            ? `Download ${course.code} Progress JSON`
+            : 'Download Progress JSON'}
+        </Button>
+
+        <div className="border-t border-[var(--border-subtle)] pt-3">
+          <FormField
+            label="Restore from JSON"
+            htmlFor="import-progress-json"
+            labelClassName="text-xs text-[var(--text-secondary)]"
+            headerRight={
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={(e) => void handleFileChange(e)}
+                  className="hidden"
+                  aria-label="Upload progress JSON file"
+                />
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="gap-1 bg-[var(--surface-2)] text-[var(--text-primary)]"
+                >
+                  <FileUp className="h-3.5 w-3.5" />
+                  Upload .json
+                </Button>
+              </>
+            }
+          >
             <textarea
               id="import-progress-json"
               rows={4}
@@ -227,42 +221,46 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
                 setImportNotice(null);
               }}
               placeholder='Paste exported JSON here or upload a .json file (e.g. {"version":1,...})'
-              className="mb-2 w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-inset)] p-2 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none"
+              className={fieldInputClass({
+                size: 'xs',
+                className: 'mb-2 rounded-md py-2 font-mono',
+              })}
             />
+          </FormField>
 
-            {importNotice && (
-              <div
-                role={importNotice.ok ? 'status' : 'alert'}
-                className={`mb-2 flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs ${
-                  importNotice.ok
-                    ? 'border-[var(--status-done-border)] bg-[var(--status-done-bg)] text-[var(--status-done-text)]'
-                    : 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]'
-                }`}
-              >
-                {importNotice.ok ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                ) : (
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                )}
-                {importNotice.text}
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={handleImportSubmit}
-              disabled={!importText.trim()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[var(--solid-bg)] px-3 py-2 text-sm font-semibold text-[var(--solid-text)] hover:bg-[var(--solid-bg-hover)] disabled:opacity-40"
+          {importNotice && (
+            <div
+              role={importNotice.ok ? 'status' : 'alert'}
+              className={`mb-2 flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs ${
+                importNotice.ok
+                  ? 'border-[var(--status-done-border)] bg-[var(--status-done-bg)] text-[var(--status-done-text)]'
+                  : 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]'
+              }`}
             >
-              <Upload className="h-4 w-4" />
-              {isCourseScope && course ? `Restore ${course.code} Progress` : 'Restore Progress'}
-            </button>
-          </div>
+              {importNotice.ok ? (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              )}
+              {importNotice.text}
+            </div>
+          )}
+
+          <Button
+            variant="solid"
+            size="md"
+            onClick={handleImportSubmit}
+            disabled={!importText.trim()}
+            className="w-full gap-2 py-2 font-semibold disabled:opacity-40!"
+          >
+            <Upload className="h-4 w-4" />
+            {isCourseScope && course ? `Restore ${course.code} Progress` : 'Restore Progress'}
+          </Button>
         </div>
-      </div>
+      </ModalShell>
 
       <ConfirmDialog
-        open={confirmRestoreOpen}
+        open={open && confirmRestoreOpen}
         title={
           isCourseScope && course
             ? `Restore ${course.code} progress from JSON?`

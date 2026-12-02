@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource/balsamiq-sans/400.css";
 @import "@fontsource/balsamiq-sans/700.css";
-@import "katex/dist/katex.min.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -13,9 +12,7 @@
   --surface-chapter-header: #f7f5f0;
   --surface-editor-header: #f7f5f0;
   --surface-warm-muted: #efede8;
-  --surface-warm-hover: #e5e1d8;
   --border-subtle: #e5e1d8;
-  --border-warm-subtle: #e5e1d8;
   --border-strong: #767067;
   --border-focus: #7c3aed;
   --text-primary: #1c1917;
@@ -63,6 +60,11 @@
   --svg-supplement-hover: #99f6e4;
   --svg-node-stroke: #000000;
   --svg-edge-color: #7c3aed;
+  --svg-node-text: #000000;
+  --svg-done-fill: #cbcbcb;
+  --svg-learning-fill: #dad1fd;
+  --svg-skipped-fill: #64748b;
+  --svg-skipped-text: #ffffff;
   --status-skipped-bg: #efede8;
   --status-skipped-border: #767067;
   --status-skipped-text: #3f3b36;
@@ -71,9 +73,13 @@
   --status-danger-text: #b91c1c;
   --danger-solid-bg: #dc2626;
   --danger-solid-hover: #b91c1c;
+  --danger-solid-text: #ffffff;
   --status-warning-bg: #fff7ed;
   --status-warning-border: #c2410c;
   --status-warning-text: #9a3412;
+  --status-info-bg: #eff6ff;
+  --status-info-border: #60a5fa;
+  --status-info-text: #1e40af;
   --backdrop-modal: rgba(0, 0, 0, 0.5);
   --backdrop-drawer: rgba(0, 0, 0, 0.4);
 }
@@ -87,9 +93,7 @@
   --surface-chapter-header: #1b2436;
   --surface-editor-header: #1b2436;
   --surface-warm-muted: #1e293b;
-  --surface-warm-hover: #263349;
   --border-subtle: #263248;
-  --border-warm-subtle: #334155;
   --border-strong: #64748b;
   --border-focus: #a78bfa;
   --text-primary: #f8fafc;
@@ -140,14 +144,23 @@
   --svg-supplement-hover: #5eead4;
   --svg-node-stroke: #cbd5e1;
   --svg-edge-color: #a78bfa;
+  --svg-node-text: #000000;
+  --svg-done-fill: #cbcbcb;
+  --svg-learning-fill: #dad1fd;
+  --svg-skipped-fill: #64748b;
+  --svg-skipped-text: #ffffff;
   --status-danger-bg: rgba(127, 29, 29, 0.42);
   --status-danger-border: #ef4444;
   --status-danger-text: #fca5a5;
   --danger-solid-bg: #dc2626;
   --danger-solid-hover: #b91c1c;
+  --danger-solid-text: #ffffff;
   --status-warning-bg: rgba(249, 115, 22, 0.16);
   --status-warning-border: rgba(251, 146, 60, 0.75);
   --status-warning-text: #fdba74;
+  --status-info-bg: rgba(30, 58, 138, 0.4);
+  --status-info-border: #2563eb;
+  --status-info-text: #bfdbfe;
   --backdrop-modal: rgba(0, 0, 0, 0.75);
   --backdrop-drawer: rgba(0, 0, 0, 0.6);
 }
@@ -221,29 +234,29 @@
 }
 
 .roadmap-svg g.node-done > rect.node-rect {
-  fill: #cbcbcb !important;
+  fill: var(--svg-done-fill) !important;
 }
 
 .roadmap-svg g.node-done > text.node-label {
-  fill: #000000 !important;
+  fill: var(--svg-node-text) !important;
   text-decoration: line-through;
 }
 
 .roadmap-svg g.node-learning > rect.node-rect {
-  fill: #dad1fd !important;
+  fill: var(--svg-learning-fill) !important;
 }
 
 .roadmap-svg g.node-learning > text.node-label {
-  fill: #000000 !important;
+  fill: var(--svg-node-text) !important;
   text-decoration: underline;
 }
 
 .roadmap-svg g.node-skipped > rect.node-rect {
-  fill: #64748b !important;
+  fill: var(--svg-skipped-fill) !important;
 }
 
 .roadmap-svg g.node-skipped > text.node-label {
-  fill: #ffffff !important;
+  fill: var(--svg-skipped-text) !important;
   text-decoration: line-through;
 }
 
@@ -271,31 +284,4 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* KaTeX legibility in Light & Dark modes */
-.dark .katex {
-  color: #f8fafc;
-}
-
-.dark .katex .frac-line,
-.dark .katex .overline-line,
-.dark .katex .underline-line,
-.dark .katex .hline {
-  border-color: currentColor;
-}
-
-.katex-display {
-  overflow-x: auto;
-  overflow-y: hidden;
-  max-width: 100%;
-  padding-block: 0.25rem;
-}
-
-.katex-error {
-  color: #dc2626;
-}
-
-.dark .katex-error {
-  color: #f87171;
 }

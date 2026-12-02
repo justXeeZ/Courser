@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type DependencyList } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 export type EditorJumpKind = 'chapter' | 'lesson' | 'supplement';
 
@@ -29,7 +29,7 @@ const JUMP_SELECTORS: Record<
  * Shared scroll-and-focus jump coordinator for editor entries (chapters,
  * sub-lessons, and supplements) when adding items or jumping from Live Tree Preview.
  */
-export function useEditorScrollJump(isActive: boolean, deps: DependencyList) {
+export function useEditorScrollJump(isActive: boolean, trigger: unknown) {
   const pendingJumpRef = useRef<EditorJumpTarget | null>(null);
 
   const scheduleJump = useCallback((target: EditorJumpTarget) => {
@@ -61,8 +61,7 @@ export function useEditorScrollJump(isActive: boolean, deps: DependencyList) {
         firstInput.focus();
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isActive, ...deps]);
+  }, [isActive, trigger]);
 
   return { scheduleJump };
 }

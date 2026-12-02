@@ -1,12 +1,7 @@
 import type { ReactNode } from 'react';
-import {
-  Ban,
-  BookOpen,
-  CheckCircle2,
-  ChevronRight,
-  Circle,
-  Info,
-} from 'lucide-react';
+import { ChevronRight, Info } from 'lucide-react';
+import { ItemStatusIcon } from '@/components/ItemStatusBadge';
+import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
 import type { LessonStatus } from '@/types/course';
 
 export interface DrawerChildItem {
@@ -24,19 +19,6 @@ interface DrawerChildListProps {
   onSelectItem?: (itemId: string) => void;
   onToggleItemDone?: (itemId: string) => void;
   className?: string;
-}
-
-function renderTrackableStatusIcon(status: LessonStatus) {
-  if (status === 'done') {
-    return <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent-done)]" />;
-  }
-  if (status === 'learning') {
-    return <BookOpen className="h-4 w-4 shrink-0 text-[var(--status-learning-icon)]" />;
-  }
-  if (status === 'skipped') {
-    return <Ban className="h-4 w-4 shrink-0 text-[var(--status-skipped-text)]" />;
-  }
-  return <Circle className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />;
 }
 
 /**
@@ -65,7 +47,7 @@ export function DrawerChildList({
           const trackable = item.trackable !== false;
           const status: LessonStatus = trackable ? (statuses[item.id] ?? 'todo') : 'todo';
           const statusIcon = trackable ? (
-            renderTrackableStatusIcon(status)
+            <ItemStatusIcon status={status} size="sm" />
           ) : (
             <Info className="h-4 w-4 shrink-0 text-[var(--accent-teal)]" aria-hidden="true" />
           );
@@ -83,7 +65,7 @@ export function DrawerChildList({
                     onToggleItemDone(item.id);
                   }}
                   aria-label={`Toggle done for ${item.title}`}
-                  className="shrink-0 rounded p-0.5 text-[var(--text-muted)] transition-colors hover:text-[var(--accent-done)]"
+                  className={`${TOUCH_TARGET_44_CLASS} shrink-0 rounded p-0.5 text-[var(--text-muted)] transition-colors hover:text-[var(--accent-done)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
                 >
                   {statusIcon}
                 </button>
@@ -93,7 +75,7 @@ export function DrawerChildList({
               <button
                 type="button"
                 onClick={() => onSelectItem?.(item.id)}
-                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
               >
                 <div className="min-w-0 flex-1">
                   <div

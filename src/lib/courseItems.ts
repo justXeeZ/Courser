@@ -39,7 +39,7 @@ export function isLeafChapter(chapter: Chapter): boolean {
   return chapter.lessons.length === 0 && (chapter.supplements?.length ?? 0) === 0;
 }
 
-export function isSupplementTrackable(node: Supplement): boolean {
+export function isSupplementTrackable(node: Pick<Supplement, 'trackable'>): boolean {
   return node.trackable !== false;
 }
 

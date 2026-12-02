@@ -1,160 +1,29 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import { COURSES as DEFAULT_COURSES } from '@/data/courses';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   rekeyCourseContentIds,
   rekeyCourseContentIdsWithMap,
   validateRawCourseReferences,
 } from '@/lib/courseIds';
-import {
-  USER_ROADMAPS_STORAGE_KEY,
-  createLocalPremadeRoadmapRepository,
-  createLocalUserRoadmapRepository,
-  localUserRoadmapRepository,
-} from '@/lib/storage/localRepositories';
+import { localUserRoadmapRepository } from '@/lib/storage/localRepositories';
 import type {
-  CatalogLoadResult,
-  PersistResult,
   PremadeRoadmapRepository,
   UserRoadmapRepository,
 } from '@/lib/storage/types';
 import { CourseTreeSchema, type CourseTree } from '@/types/course';
+import {
+  COURSES_STORAGE_KEY,
+  CourseContext,
+  defaultPremadeRoadmapRepository,
+  loadCoursesCatalogDetailed,
+  saveCoursesCatalog,
+  toRecovery,
+  type CatalogRecovery,
+  type CourseContextValue,
+  type CourseMutationResult,
+  type CourseUpdateResult,
+} from '@/store/useCourseStore';
 
-export const COURSES_STORAGE_KEY = USER_ROADMAPS_STORAGE_KEY;
-
-const defaultPremadeRoadmapRepository: PremadeRoadmapRepository =
-  createLocalPremadeRoadmapRepository(DEFAULT_COURSES);
-
-type CatalogReadStorage = Pick<Storage, 'getItem'> &
-  Partial<Pick<Storage, 'setItem' | 'removeItem'>>;
-
-type CatalogWriteStorage = Pick<Storage, 'setItem'> &
-  Partial<Pick<Storage, 'getItem' | 'removeItem'>>;
-
-function createUserRepoForStorage(storage: CatalogReadStorage): UserRoadmapRepository {
-  return createLocalUserRoadmapRepository(COURSES_STORAGE_KEY, {
-    getItem: storage.getItem.bind(storage),
-    setItem: storage.setItem ? storage.setItem.bind(storage) : () => {},
-    removeItem: storage.removeItem ? storage.removeItem.bind(storage) : () => {},
-  });
-}
-
-export interface CatalogRecovery {
-  status: 'recovered' | 'corrupt';
-  droppedCount: number;
-  backedUp: boolean;
-}
-
-function toRecovery(result: CatalogLoadResult): CatalogRecovery | null {
-  if (result.status === 'recovered' || result.status === 'corrupt') {
-    return {
-      status: result.status,
-      droppedCount: result.droppedCount,
-      backedUp: result.backedUp,
-    };
-  }
-  return null;
-}
-
-export function loadCoursesCatalog(
-  storage?: CatalogReadStorage | null,
-  premadeRepo: PremadeRoadmapRepository = defaultPremadeRoadmapRepository
-): CourseTree[] {
-  return loadCoursesCatalogDetailed(storage, premadeRepo).courses;
-}
-
-export function loadCoursesCatalogDetailed(
-  storage?: CatalogReadStorage | null,
-  premadeRepo: PremadeRoadmapRepository = defaultPremadeRoadmapRepository
-): { courses: CourseTree[]; recovery: CatalogRecovery | null } {
-  const effectiveStorage: CatalogReadStorage | null =
-    storage !== undefined
-      ? storage
-      : typeof window !== 'undefined'
-        ? window.localStorage
-        : null;
-
-  if (!effectiveStorage) {
-    return { courses: premadeRepo.getAll(), recovery: null };
-  }
-
-  const userRepo: UserRoadmapRepository =
-    storage === undefined ? localUserRoadmapRepository : createUserRepoForStorage(effectiveStorage);
-
-  try {
-    const result = userRepo.loadCatalog();
-    return {
-      courses: result.courses ?? premadeRepo.getAll(),
-      recovery: toRecovery(result),
-    };
-  } catch {
-    return { courses: premadeRepo.getAll(), recovery: null };
-  }
-}
-
-export function saveCoursesCatalog(
-  courses: CourseTree[],
-  storage?: CatalogWriteStorage | null
-): PersistResult {
-  if (storage === null) return { ok: true };
-  const effectiveStorage: CatalogWriteStorage | null =
-    storage !== undefined
-      ? storage
-      : typeof window !== 'undefined'
-        ? window.localStorage
-        : null;
-
-  if (!effectiveStorage) return { ok: true };
-
-  const userRepo: UserRoadmapRepository =
-    storage === undefined
-      ? localUserRoadmapRepository
-      : createLocalUserRoadmapRepository(COURSES_STORAGE_KEY, {
-          getItem: effectiveStorage.getItem ? effectiveStorage.getItem.bind(effectiveStorage) : () => null,
-          setItem: effectiveStorage.setItem.bind(effectiveStorage),
-          removeItem: effectiveStorage.removeItem ? effectiveStorage.removeItem.bind(effectiveStorage) : () => {},
-        });
-
-  return userRepo.saveCourses(courses);
-}
-
-export type CourseMutationResult =
-  | { ok: true; course: CourseTree }
-  | { ok: false; error: string };
-
-export type CourseUpdateResult =
-  | { ok: true; course: CourseTree; idMap: Map<string, string>; previousSlug: string }
-  | { ok: false; error: string };
-
-interface CourseContextValue {
-  courses: CourseTree[];
-  getCourseBySlug: (slug: string) => CourseTree | undefined;
-  getCourse: (slug: string) => CourseTree | undefined;
-  addCourse: (course: CourseTree) => CourseMutationResult;
-  updateCourse: (existingSlug: string, updated: CourseTree) => CourseUpdateResult;
-  deleteCourse: (slug: string) => void;
-  resetCatalogToDefaults: () => void;
-  resetCatalog: () => void;
-  isPremadeCourse: (slug: string) => boolean;
-  /** Set when the stored catalog was corrupt/partially invalid at startup. */
-  catalogRecovery: CatalogRecovery | null;
-  dismissCatalogRecovery: () => void;
-  /** Set when the last attempt to persist the catalog failed (e.g. quota). */
-  persistError: string | null;
-  dismissPersistError: () => void;
-}
-
-const CourseContext = createContext<CourseContextValue | null>(null);
-
-interface CourseProviderProps {
+export interface CourseProviderProps {
   children: ReactNode;
   premadeRepository?: PremadeRoadmapRepository;
   userRepository?: UserRoadmapRepository;
@@ -187,13 +56,14 @@ export function CourseProvider({
     initial.recovery
   );
   const [persistError, setPersistError] = useState<string | null>(null);
-  const skipNextSaveRef = useRef(false);
+  const mutationVersionRef = useRef(0);
+  const savedVersionRef = useRef(0);
 
   useEffect(() => {
-    if (skipNextSaveRef.current) {
-      skipNextSaveRef.current = false;
+    if (savedVersionRef.current === mutationVersionRef.current) {
       return;
     }
+    savedVersionRef.current = mutationVersionRef.current;
     const result = userRepository
       ? userRepository.saveCourses(courses)
       : saveCoursesCatalog(courses);
@@ -208,7 +78,6 @@ export function CourseProvider({
       if (event.key !== null && event.key !== COURSES_STORAGE_KEY) return;
       const result = localUserRoadmapRepository.loadCatalog();
       if (!result.courses) return;
-      skipNextSaveRef.current = true;
       setCourses(result.courses);
     };
     window.addEventListener('storage', handleStorage);
@@ -246,6 +115,7 @@ export function CourseProvider({
         };
       }
 
+      mutationVersionRef.current += 1;
       setCourses((prev) => [...prev, parsed.data]);
       return { ok: true, course: parsed.data };
     },
@@ -286,6 +156,7 @@ export function CourseProvider({
         };
       }
 
+      mutationVersionRef.current += 1;
       setCourses((prev) =>
         prev.map((c) => (c.slug === existingSlug ? parsed.data : c))
       );
@@ -300,10 +171,12 @@ export function CourseProvider({
   );
 
   const deleteCourse = useCallback((slug: string) => {
+    mutationVersionRef.current += 1;
     setCourses((prev) => prev.filter((c) => c.slug !== slug));
   }, []);
 
   const resetCatalogToDefaults = useCallback(() => {
+    mutationVersionRef.current += 1;
     setCourses(premadeRepository.getAll());
   }, [premadeRepository]);
 
@@ -316,12 +189,10 @@ export function CourseProvider({
     () => ({
       courses,
       getCourseBySlug,
-      getCourse: getCourseBySlug,
       addCourse,
       updateCourse,
       deleteCourse,
       resetCatalogToDefaults,
-      resetCatalog: resetCatalogToDefaults,
       isPremadeCourse,
       catalogRecovery,
       dismissCatalogRecovery,
@@ -344,12 +215,4 @@ export function CourseProvider({
   );
 
   return <CourseContext.Provider value={value}>{children}</CourseContext.Provider>;
-}
-
-export function useCourses(): CourseContextValue {
-  const ctx = useContext(CourseContext);
-  if (!ctx) {
-    throw new Error('useCourses must be used within a CourseProvider');
-  }
-  return ctx;
 }

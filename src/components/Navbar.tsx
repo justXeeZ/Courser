@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Search, Bookmark, Plus, Sun, Moon, Monitor } from 'lucide-react';
+import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
 import { BRAND } from '@/config/brand';
 import { useTheme, type ThemeMode } from '@/store/useThemeStore';
 
@@ -40,10 +41,11 @@ export function Navbar({ bookmarkCount, onOpenSearch }: NavbarProps) {
             <Link
               to="/?tab=bookmarked"
               aria-label={`Bookmarked (${bookmarkCount})`}
+              title={`Bookmarked (${bookmarkCount})`}
               className="inline-flex shrink-0 items-center gap-1.5 transition-colors hover:text-white"
             >
-              <Bookmark className="h-3.5 w-3.5 text-violet-400" />
-              <span>Bookmarked</span>
+              <Bookmark className="h-3.5 w-3.5 shrink-0 text-violet-400" aria-hidden="true" />
+              <span className="hidden sm:inline">Bookmarked</span>
               {bookmarkCount > 0 && (
                 <span className="rounded-full bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-200">
                   {bookmarkCount}
@@ -57,7 +59,7 @@ export function Navbar({ bookmarkCount, onOpenSearch }: NavbarProps) {
           <button
             type="button"
             onClick={onOpenSearch}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-2 rounded-md border border-slate-500 bg-slate-800/80 px-0 text-xs text-slate-300 transition-colors hover:border-slate-300 hover:text-white md:w-auto md:px-2.5"
+            className={`${TOUCH_TARGET_44_CLASS} inline-flex h-8 w-8 shrink-0 items-center justify-center gap-2 rounded-md border border-slate-500 bg-slate-800/80 px-0 text-xs text-slate-300 transition-colors hover:border-slate-300 hover:text-white md:w-auto md:px-2.5`}
             aria-label="Search courses and lessons"
           >
             <Search className="h-3.5 w-3.5" />
@@ -72,7 +74,7 @@ export function Navbar({ bookmarkCount, onOpenSearch }: NavbarProps) {
             onClick={cycleMode}
             title={themeTitle}
             aria-label={themeTitle}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-500 bg-slate-800/80 text-slate-300 transition-colors hover:border-slate-300 hover:text-white"
+            className={`${TOUCH_TARGET_44_CLASS} inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-500 bg-slate-800/80 text-slate-300 transition-colors hover:border-slate-300 hover:text-white`}
           >
             {mode === 'light' ? (
               <Sun className="h-3.5 w-3.5 text-yellow-400" />
@@ -87,7 +89,7 @@ export function Navbar({ bookmarkCount, onOpenSearch }: NavbarProps) {
             to="/editor/new"
             aria-label="New Course"
             title="New Course"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-purple-600 p-0 text-xs font-medium text-white transition-opacity hover:opacity-90 sm:w-auto sm:px-3.5"
+            className={`${TOUCH_TARGET_44_CLASS} inline-flex h-8 w-8 shrink-0 items-center justify-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-purple-600 p-0 text-xs font-medium text-white transition-opacity hover:opacity-90 sm:w-auto sm:px-3.5`}
           >
             <Plus className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden sm:inline">New Course</span>

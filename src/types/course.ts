@@ -1,6 +1,16 @@
 import { z } from 'zod';
-import { deriveCoursePrefix } from '@/lib/courseIds';
+import { deriveCoursePrefix } from '@/lib/coursePrefix';
 import { isValidDmyDate } from '@/lib/dateValidation';
+
+export const RESERVED_PROTOTYPE_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
+export function isReservedPrototypeKey(key: string): boolean {
+  return RESERVED_PROTOTYPE_KEYS.has(key);
+}
 
 export const LessonStatusSchema = z.enum(['todo', 'learning', 'done', 'skipped']);
 export type LessonStatus = z.infer<typeof LessonStatusSchema>;
@@ -125,11 +135,12 @@ export const AssessmentQuestionSchema = z
           path: ['correctIndices'],
         });
       }
+      const options = q.options;
       q.correctIndices.forEach((idx, i) => {
-        if (idx >= q.options!.length) {
+        if (idx >= options.length) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `correctIndices[${i}] (${idx}) is out of bounds for ${q.options!.length} options.`,
+            message: `correctIndices[${i}] (${idx}) is out of bounds for ${options.length} options.`,
             path: ['correctIndices', i],
           });
         }
@@ -313,7 +324,10 @@ export type Chapter = z.infer<typeof ChapterSchema>;
 
 export const CourseTreeSchema = z
   .object({
-    slug: z.string().regex(/^[a-z0-9-]+$/, 'Slug must be lowercase kebab-case'),
+    slug: z
+      .string()
+      .regex(/^[a-z0-9-]+$/, 'Slug must be lowercase kebab-case')
+      .refine((s) => !isReservedPrototypeKey(s), 'Slug cannot use a reserved prototype key'),
     code: z.string().min(2),
     title: z.string().min(2),
     department: z.string().trim().min(2),

@@ -12,11 +12,11 @@ import { getAssessmentScoreKey } from '@/store/useProgressStore';
 import { EXAMPLE_COURSE_EXPORT } from '@/data/exampleCourseExport';
 import { EXAMPLE_PROGRESS_BACKUP } from '@/data/exampleProgressBackup';
 import {
-  DataFormatsPage,
   EXAMPLE_ASSESSMENT_EXPORT,
   LLM_AUTHORING_PROMPT,
   LLM_EXAM_PROMPT,
-} from '@/pages/DataFormatsPage';
+} from '@/data/dataFormatsContent';
+import { DataFormatsPage } from '@/pages/DataFormatsPage';
 
 describe('EXAMPLE_COURSE_EXPORT', () => {
   it('uses the .course.json envelope with no attachments and passes CourseTreeSchema', () => {
@@ -189,7 +189,7 @@ describe('DataFormatsPage', () => {
     expect(LLM_EXAM_PROMPT).toContain('college-assessment');
     expect(LLM_EXAM_PROMPT).not.toContain('estimatedMinutes');
     expect(
-      screen.getByText(/College Course Trees "\.course\.json" export envelope/i)
+      screen.getByText(/Courser "\.course\.json" export envelope/i)
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Copy Course JSON/i }));

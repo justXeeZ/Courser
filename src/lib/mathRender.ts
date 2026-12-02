@@ -160,5 +160,7 @@ export function renderMathToHtml(expr: string, displayMode: boolean): string {
     throwOnError: false,
     strict: 'ignore',
     trust: false,
+    maxSize: 20,
+    maxExpand: 1000,
   });
 }

@@ -5,6 +5,9 @@ import {
   EXPECTED_EXTENSIONS_BY_KIND,
   formatBytes,
   getExpectedExtensionsHint,
+  isAllowedRasterImage,
+  isSafeHttpUrl,
+  normalizeSafeHttpUrl,
   suggestResourceKind,
   validateMaterialFile,
 } from '@/lib/materialValidation';
@@ -147,5 +150,51 @@ describe('materialValidation', () => {
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(150 * 1024 * 1024)).toBe('150 MB');
     expect(formatBytes(2.5 * 1024 * 1024 * 1024)).toBe('2.5 GB');
+  });
+
+  it('blocks .xml/.xsl/.xslt/.mhtml/.mht/.shtml and image/svg MIME types, and enforces strict raster allowlist in isAllowedRasterImage', () => {
+    for (const ext of ['.xml', '.xsl', '.xslt', '.mhtml', '.mht', '.shtml']) {
+      expect(DANGEROUS_EXTENSIONS).toContain(ext);
+      expect(
+        validateMaterialFile({ name: `payload${ext}`, size: 128, type: 'application/octet-stream' }).ok
+      ).toBe(false);
+    }
+
+    for (const mime of ['text/xml', 'application/xml', 'image/svg', 'text/xsl', 'application/xslt+xml']) {
+      expect(DANGEROUS_MIME_TYPES).toContain(mime);
+      expect(validateMaterialFile({ name: 'innocent.png', size: 128, type: mime }).ok).toBe(false);
+    }
+
+    expect(isAllowedRasterImage('diagram.png', 'image/png')).toBe(true);
+    expect(isAllowedRasterImage('photo.jpg', 'application/octet-stream')).toBe(true);
+    expect(isAllowedRasterImage('spoof.png', 'image/svg')).toBe(false);
+    expect(isAllowedRasterImage('spoof.png', 'image/svg+xml')).toBe(false);
+    expect(isAllowedRasterImage('vector.svg', 'image/png')).toBe(false);
+    expect(isAllowedRasterImage('notes.txt', 'image/png')).toBe(false);
+    expect(isAllowedRasterImage('icon.tiff', 'image/tiff')).toBe(false);
+  });
+
+  it('validates and normalizes http/https URLs while rejecting unsafe or malformed URLs', () => {
+    expect(isSafeHttpUrl('  https://example.com/path?a=1  ')).toBe(true);
+    expect(isSafeHttpUrl('http://localhost:3000/test')).toBe(true);
+    expect(normalizeSafeHttpUrl('  https://example.com/path?a=1  ')).toBe(
+      'https://example.com/path?a=1'
+    );
+    expect(normalizeSafeHttpUrl('http://example.org')).toBe('http://example.org');
+
+    for (const bad of [
+      undefined,
+      '',
+      '   ',
+      'javascript:alert(1)',
+      'data:text/html,<script>',
+      'vbscript:msgbox(1)',
+      'ftp://example.com/file',
+      'https://',
+      'not-a-url',
+    ]) {
+      expect(isSafeHttpUrl(bad)).toBe(false);
+      expect(normalizeSafeHttpUrl(bad)).toBeNull();
+    }
   });
 });

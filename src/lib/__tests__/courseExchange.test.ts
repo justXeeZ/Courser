@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildCourseExport, parseCourseImport, uint8ArrayToBase64 } from '@/lib/courseExchange';
+import { validateRawCourseReferences } from '@/lib/courseIds';
+import * as fileStore from '@/lib/fileStore';
 import { deleteFile, getFile, listFileIds, putFile } from '@/lib/fileStore';
+import { MAX_IMPORT_FILE_BYTES } from '@/lib/materialValidation';
 import type { CourseTree } from '@/types/course';
 
 async function clearAllStoredFiles(): Promise<void> {
@@ -81,6 +84,10 @@ function makeCourseWithFiles(): CourseTree {
 describe('courseExchange', () => {
   beforeEach(async () => {
     await clearAllStoredFiles();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('round-trips exported course with attachments using chunked base64 and new file IDs', async () => {
@@ -765,5 +772,248 @@ describe('courseExchange', () => {
       { label: 'Date', value: '01/12/2026', type: 'date' },
     ]);
     expect(parsed.course.supplements?.[0].children?.[0].id).toBe('cs101-s1-s1-prep-checklist');
+  });
+
+  it('rejects oversized course JSON before JSON.parse and rejects reserved prototype-key slugs', async () => {
+    const parseSpy = vi.spyOn(JSON, 'parse');
+    const oversized = ' '.repeat(MAX_IMPORT_FILE_BYTES + 1);
+    const sizeRes = await parseCourseImport(oversized, []);
+    expect(sizeRes).toEqual({
+      ok: false,
+      error: 'Course JSON exceeds the 50 MB import size limit.',
+    });
+    expect(parseSpy).not.toHaveBeenCalled();
+
+    for (const reservedSlug of ['constructor', 'prototype']) {
+      const badCourse = {
+        ...makeCourseWithFiles(),
+        slug: reservedSlug,
+      };
+      const res = await parseCourseImport(JSON.stringify(badCourse), []);
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.error).toMatch(/reserved prototype key/i);
+      }
+    }
+  });
+
+  it('rolls back previously stored IndexedDB attachments if a later putFile fails mid-import', async () => {
+    const course = makeCourseWithFiles();
+    await putFile('cs101-file-aa11bb22', new Blob(['file-1']), 'syllabus.pdf', 'application/pdf');
+    await putFile(
+      'cs101-file-cc33dd44',
+      new Blob(['file-2']),
+      'starter.bin',
+      'application/octet-stream'
+    );
+    const exportedJson = await buildCourseExport(course, { includeFiles: true });
+    await clearAllStoredFiles();
+
+    let putCalls = 0;
+    const origPut = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+      this: IDBObjectStore,
+      ...args: Parameters<IDBObjectStore['put']>
+    ) {
+      putCalls += 1;
+      if (putCalls === 2) {
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      }
+      return origPut.apply(this, args);
+    });
+
+    const res = await parseCourseImport(exportedJson, []);
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error).toMatch(/Quota exceeded|Unable to store imported attachments/i);
+    }
+    expect(await fileStore.listFileIds()).toEqual([]);
+  });
+
+  it('rejects nested cross-level duplicate IDs loudly before rekeying [GAP-T5-001]', async () => {
+    // 1. Lesson supplement ID colliding with chapter ID
+    const lessonSupCollidesWithChapter = {
+      slug: 'adv101-dup-chapter',
+      code: 'ADV101',
+      title: 'Adversarial Duplicates',
+      department: 'Computer Science',
+      description: 'Tests nested cross-level duplicate IDs',
+      chapters: [
+        {
+          id: 'shared-nested-id',
+          order: 1,
+          title: 'Chapter One',
+          description: 'Ch1',
+          lessons: [
+            {
+              id: 'adv101-l1',
+              title: 'Lesson One',
+              summary: 'L1',
+              resources: [],
+              supplements: [
+                {
+                  id: 'shared-nested-id',
+                  title: 'Colliding Lesson Supplement',
+                  summary: 'Collides with chapter ID',
+                  resources: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const chCollisionErr = validateRawCourseReferences(lessonSupCollidesWithChapter);
+    expect(chCollisionErr).toContain('shared-nested-id');
+    expect(chCollisionErr).toMatch(/Duplicate item id/i);
+
+    const chImportResult = await parseCourseImport(
+      JSON.stringify(lessonSupCollidesWithChapter),
+      []
+    );
+    expect(chImportResult.ok).toBe(false);
+    if (!chImportResult.ok) {
+      expect(chImportResult.error).toContain('shared-nested-id');
+    }
+
+    // 2. Spine child supplement ID colliding with lesson supplement ID
+    const spineChildCollidesWithLessonSup = {
+      slug: 'adv102-dup-spine-child',
+      code: 'ADV102',
+      title: 'Adversarial Spine Child Duplicate',
+      department: 'Computer Science',
+      description: 'Tests lesson supplement vs spine child duplicate ID',
+      chapters: [
+        {
+          id: 'adv102-ch1',
+          order: 1,
+          title: 'Chapter One',
+          description: 'Ch1',
+          lessons: [
+            {
+              id: 'adv102-l1',
+              title: 'Lesson One',
+              summary: 'L1',
+              resources: [],
+              supplements: [
+                {
+                  id: 'shared-sup-id',
+                  title: 'Lesson Sup',
+                  summary: 'LS1',
+                  resources: [],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      supplements: [
+        {
+          id: 'adv102-s1',
+          title: 'Spine Sup',
+          summary: 'S1',
+          afterChapterOrder: 1,
+          resources: [],
+          children: [
+            {
+              id: 'shared-sup-id',
+              title: 'Colliding Spine Child',
+              summary: 'Collides with lesson supplement',
+              resources: [],
+            },
+          ],
+        },
+      ],
+    };
+
+    const spineCollisionErr = validateRawCourseReferences(spineChildCollidesWithLessonSup);
+    expect(spineCollisionErr).toContain('shared-sup-id');
+    expect(spineCollisionErr).toMatch(/Duplicate item id/i);
+
+    const spineImportResult = await parseCourseImport(
+      JSON.stringify(spineChildCollidesWithLessonSup),
+      []
+    );
+    expect(spineImportResult.ok).toBe(false);
+    if (!spineImportResult.ok) {
+      expect(spineImportResult.error).toContain('shared-sup-id');
+    }
+  });
+
+  it('drops 0-byte decoded base64 image attachments, image-only questions, and all-dropped assessments with warnings [GAP-T5-001]', async () => {
+    const zeroByteImageEnvelope = {
+      format: 'college-course-tree',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      course: {
+        slug: 'img101-zero-byte',
+        code: 'IMG101',
+        title: 'Zero Byte Image Test',
+        department: 'Computer Science',
+        description: 'Tests 0-byte base64 image handling',
+        chapters: [
+          {
+            id: 'img101-ch1',
+            order: 1,
+            title: 'Chapter One',
+            description: 'Ch1',
+            lessons: [
+              {
+                id: 'img101-l1',
+                title: 'Lesson One',
+                summary: 'L1',
+                resources: [
+                  {
+                    title: 'Image Only Exam',
+                    kind: 'exam',
+                    assessment: {
+                      mode: 'exam',
+                      questions: [
+                        {
+                          id: 'q-zero-img',
+                          type: 'true-false',
+                          header: {
+                            imageFile: {
+                              id: 'img101-file-00000000',
+                              name: 'zero.png',
+                              mimeType: 'image/png',
+                              sizeBytes: 64,
+                            },
+                          },
+                          correctIndices: [0],
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      attachments: [
+        {
+          id: 'img101-file-00000000',
+          name: 'zero.png',
+          mimeType: 'image/png',
+          sizeBytes: 64,
+          dataBase64: '',
+        },
+      ],
+    };
+
+    const result = await parseCourseImport(JSON.stringify(zeroByteImageEnvelope), []);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    // 0-byte attachment dropped with warning, image-only question dropped, empty assessment dropped
+    expect(result.warnings.some((w) => w.includes('zero.png'))).toBe(true);
+    expect(result.warnings.some((w) => /Dropped image-only question 1/i.test(w))).toBe(true);
+    expect(result.warnings.some((w) => /Dropped assessment "Image Only Exam"/i.test(w))).toBe(
+      true
+    );
+    expect(result.course.chapters[0].lessons[0].resources).toHaveLength(0);
+    expect(await listFileIds()).toEqual([]);
   });
 });

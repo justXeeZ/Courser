@@ -18,12 +18,22 @@ const HEADER_ICON_ACCENTS: Record<PrerequisiteHeaderAccent, string> = {
 
 const PREREQ_KIND_CLASSES: Record<CourseItem['kind'], string> = {
   chapter:
-    'border-[var(--tag-amber-border)] bg-[var(--surface-1)] text-[var(--text-primary)] hover:bg-[var(--tag-amber-bg)] hover:text-[var(--tag-amber-text)]',
+    'border-[var(--tag-amber-border)] bg-[var(--tag-amber-bg)]/45 text-[var(--text-primary)] hover:bg-[var(--tag-amber-bg)] hover:text-[var(--tag-amber-text)]',
   lesson:
-    'border-[var(--tag-peach-border)] bg-[var(--surface-1)] text-[var(--text-primary)] hover:bg-[var(--tag-peach-bg)] hover:text-[var(--tag-peach-text)]',
+    'border-[var(--tag-peach-border)] bg-[var(--tag-peach-bg)]/45 text-[var(--text-primary)] hover:bg-[var(--tag-peach-bg)] hover:text-[var(--tag-peach-text)]',
   supplement:
-    'border-[var(--tag-teal-border)] bg-[var(--surface-1)] text-[var(--text-primary)] hover:bg-[var(--tag-teal-bg)] hover:text-[var(--tag-teal-text)]',
+    'border-[var(--tag-teal-border)] bg-[var(--tag-teal-bg)]/45 text-[var(--text-primary)] hover:bg-[var(--tag-teal-bg)] hover:text-[var(--tag-teal-text)]',
 };
+
+function getPrereqPositionTag(item: CourseItem): string {
+  if (item.kind === 'chapter') return `Ch${item.chapter.order}`;
+  if (item.kind === 'lesson') {
+    const idx = item.chapter.lessons.findIndex((l) => l.id === item.lesson.id);
+    const lessonOrder = idx >= 0 ? idx + 1 : 1;
+    return `Ch${item.chapter.order} · L${lessonOrder}`;
+  }
+  return item.positionTag.replaceAll(' / ', ' · ');
+}
 
 interface RecommendedPrerequisitesProps {
   items: CourseItem[];
@@ -95,6 +105,8 @@ export function RecommendedPrerequisites({
               ? 'border-[var(--status-skipped-border)] bg-[var(--status-skipped-bg)] text-[var(--status-skipped-text)] hover:opacity-90'
               : PREREQ_KIND_CLASSES[item.kind];
 
+          const positionTag = getPrereqPositionTag(item);
+
           return (
             <button
               key={item.id}
@@ -104,7 +116,10 @@ export function RecommendedPrerequisites({
             >
               {isDone && <CheckCircle2 className="h-3 w-3 text-[var(--accent-done)]" />}
               {isSkipped && <Ban className="h-3 w-3 text-[var(--status-skipped-text)]" />}
-              {title}
+              <span className="font-mono text-[10px] font-semibold opacity-75">
+                {positionTag}
+              </span>{' '}
+              <span>{title}</span>
             </button>
           );
         })}

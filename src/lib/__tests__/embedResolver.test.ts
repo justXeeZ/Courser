@@ -304,4 +304,59 @@ describe('embedResolver', () => {
       embeddable: true,
     });
   });
+
+  it('handles generic http URLs, YouTube /live and /shorts timestamps, SharePoint doc.aspx without sourcedoc/action, and malformed YouTube/Vimeo links', () => {
+    expect(resolveEmbedUrl('http://example.com/page')).toEqual({
+      kind: 'external',
+      embedUrl: null,
+      originalUrl: 'http://example.com/page',
+      providerLabel: 'External Link',
+      embeddable: false,
+    });
+
+    expect(resolveEmbedUrl('https://www.youtube.com/live/dQw4w9WgXcQ?t=1h2m3s')).toEqual({
+      kind: 'youtube',
+      embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=3723',
+      originalUrl: 'https://www.youtube.com/live/dQw4w9WgXcQ?t=1h2m3s',
+      providerLabel: 'YouTube',
+      embeddable: true,
+    });
+
+    expect(resolveEmbedUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ?t=1h2m3s')).toEqual({
+      kind: 'youtube',
+      embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=3723',
+      originalUrl: 'https://www.youtube.com/shorts/dQw4w9WgXcQ?t=1h2m3s',
+      providerLabel: 'YouTube',
+      embeddable: true,
+    });
+
+    expect(
+      resolveEmbedUrl(
+        'https://contoso.sharepoint.com/sites/cs/_layouts/15/doc.aspx?file=notes.docx'
+      )
+    ).toEqual({
+      kind: 'onedrive',
+      embedUrl: null,
+      originalUrl:
+        'https://contoso.sharepoint.com/sites/cs/_layouts/15/doc.aspx?file=notes.docx',
+      providerLabel: 'SharePoint',
+      embeddable: false,
+    });
+
+    expect(resolveEmbedUrl('https://youtu.be/abc')).toEqual({
+      kind: 'external',
+      embedUrl: null,
+      originalUrl: 'https://youtu.be/abc',
+      providerLabel: 'External Link',
+      embeddable: false,
+    });
+
+    expect(resolveEmbedUrl('https://vimeo.com/not-numeric')).toEqual({
+      kind: 'external',
+      embedUrl: null,
+      originalUrl: 'https://vimeo.com/not-numeric',
+      providerLabel: 'External Link',
+      embeddable: false,
+    });
+  });
 });

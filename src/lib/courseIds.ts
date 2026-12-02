@@ -1,4 +1,37 @@
+import { deriveCoursePrefix } from '@/lib/coursePrefix';
 import type { CourseTree } from '@/types/course';
+
+export { deriveCoursePrefix };
+
+export interface RekeyableSupplement {
+  id: string;
+  title: string;
+  prerequisites?: string[];
+}
+
+export interface RekeyableSpineSupplement extends RekeyableSupplement {
+  children?: RekeyableSupplement[];
+}
+
+export interface RekeyableChapter {
+  id: string;
+  order?: number;
+  title: string;
+  prerequisites?: string[];
+  supplements?: RekeyableSupplement[];
+  lessons: Array<{
+    id: string;
+    title: string;
+    prerequisites?: string[];
+    supplements?: RekeyableSupplement[];
+  }>;
+}
+
+export interface RekeyableCourse {
+  code: string;
+  chapters: RekeyableChapter[];
+  supplements?: RekeyableSpineSupplement[];
+}
 
 export function slugify(text: string): string {
   return text
@@ -7,13 +40,6 @@ export function slugify(text: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .replace(/-{2,}/g, '-');
-}
-
-export function deriveCoursePrefix(courseCode: string): string {
-  const cleaned = courseCode
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '');
-  return cleaned || 'course';
 }
 
 export function deriveCourseSlug(courseCode: string, title: string): string {
@@ -183,8 +209,8 @@ function remapPrerequisites(
  * automatically remapping every prerequisite reference on chapters and lessons
  * and returning the `oldId -> newId` map. Never alters `resource.file.id`.
  */
-export function rekeyCourseContentIdsWithMap(course: CourseTree): {
-  course: CourseTree;
+export function rekeyCourseContentIdsWithMap<T extends RekeyableCourse>(course: T): {
+  course: T;
   idMap: Map<string, string>;
 } {
   const usedItemIds = new Set<string>();
@@ -316,7 +342,7 @@ export function rekeyCourseContentIdsWithMap(course: CourseTree): {
       ...course,
       chapters: remappedChapters,
       ...(remappedSpineNodes !== undefined ? { supplements: remappedSpineNodes } : {}),
-    },
+    } as T,
     idMap,
   };
 }
@@ -542,4 +568,84 @@ export function validateRawCourseReferences(rawCourse: unknown): string | null {
  */
 export function rekeyCourseContentIds(course: CourseTree): CourseTree {
   return rekeyCourseContentIdsWithMap(course).course;
+}
+
+export function collectAllCourseItemIds(course: CourseTree): Set<string> {
+  const ids = new Set<string>();
+  for (const chapter of course.chapters) {
+    ids.add(chapter.id);
+    for (const sup of chapter.supplements ?? []) {
+      ids.add(sup.id);
+    }
+    for (const lesson of chapter.lessons) {
+      ids.add(lesson.id);
+      for (const sup of lesson.supplements ?? []) {
+        ids.add(sup.id);
+      }
+    }
+  }
+  for (const spine of course.supplements ?? []) {
+    ids.add(spine.id);
+    for (const child of spine.children ?? []) {
+      ids.add(child.id);
+    }
+  }
+  return ids;
+}
+
+export function pruneCoursePrerequisites(
+  course: CourseTree,
+  removedIds: Set<string>
+): CourseTree {
+  if (removedIds.size === 0) return course;
+
+  const filterPrereqs = (prereqs: string[] | undefined): string[] | undefined => {
+    if (!prereqs || prereqs.length === 0) return undefined;
+    const next = prereqs.filter((id) => !removedIds.has(id));
+    return next.length > 0 ? next : undefined;
+  };
+
+  return {
+    ...course,
+    chapters: course.chapters.map((ch) => ({
+      ...ch,
+      prerequisites: filterPrereqs(ch.prerequisites),
+      ...(ch.supplements !== undefined
+        ? {
+            supplements: ch.supplements.map((sup) => ({
+              ...sup,
+              prerequisites: filterPrereqs(sup.prerequisites),
+            })),
+          }
+        : {}),
+      lessons: ch.lessons.map((l) => ({
+        ...l,
+        prerequisites: filterPrereqs(l.prerequisites),
+        ...(l.supplements !== undefined
+          ? {
+              supplements: l.supplements.map((sup) => ({
+                ...sup,
+                prerequisites: filterPrereqs(sup.prerequisites),
+              })),
+            }
+          : {}),
+      })),
+    })),
+    ...(course.supplements !== undefined
+      ? {
+          supplements: course.supplements.map((spine) => ({
+            ...spine,
+            prerequisites: filterPrereqs(spine.prerequisites),
+            ...(spine.children !== undefined
+              ? {
+                  children: spine.children.map((child) => ({
+                    ...child,
+                    prerequisites: filterPrereqs(child.prerequisites),
+                  })),
+                }
+              : {}),
+          })),
+        }
+      : {}),
+  };
 }

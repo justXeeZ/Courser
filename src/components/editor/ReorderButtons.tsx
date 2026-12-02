@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
+import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
 
 interface ReorderButtonsProps {
   canMoveUp: boolean;
@@ -8,6 +9,8 @@ interface ReorderButtonsProps {
   downLabel: string;
 }
 
+const REORDER_BUTTON_CLASS = `${TOUCH_TARGET_44_CLASS} rounded border border-[var(--border-strong)] bg-[var(--surface-1)] p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] disabled:opacity-30`;
+
 export function ReorderButtons({
   canMoveUp,
   canMoveDown,
@@ -16,14 +19,14 @@ export function ReorderButtons({
   downLabel,
 }: ReorderButtonsProps) {
   return (
-    <>
+    <div className="inline-flex items-center gap-1 max-sm:gap-6 sm:contents">
       <button
         type="button"
         disabled={!canMoveUp}
         onClick={() => onMove(-1)}
         title={upLabel}
         aria-label={upLabel}
-        className="rounded border border-[var(--border-strong)] bg-[var(--surface-1)] p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] disabled:opacity-30"
+        className={REORDER_BUTTON_CLASS}
       >
         <ArrowUp className="h-3 w-3" />
       </button>
@@ -33,10 +36,10 @@ export function ReorderButtons({
         onClick={() => onMove(1)}
         title={downLabel}
         aria-label={downLabel}
-        className="rounded border border-[var(--border-strong)] bg-[var(--surface-1)] p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] disabled:opacity-30"
+        className={REORDER_BUTTON_CLASS}
       >
         <ArrowDown className="h-3 w-3" />
       </button>
-    </>
+    </div>
   );
 }

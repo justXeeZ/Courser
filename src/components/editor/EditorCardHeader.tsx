@@ -1,6 +1,7 @@
 import { forwardRef, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { ReorderButtons } from '@/components/editor/ReorderButtons';
+import { DangerButton } from '@/components/ui/DangerButton';
 
 export type EditorCardAccent = 'amber' | 'peach' | 'teal';
 export type EditorCardLevel = 'primary' | 'nested';
@@ -109,7 +110,7 @@ export const EditorCardHeader = forwardRef<HTMLDivElement, EditorCardHeaderProps
           onClick={onToggleExpand}
           aria-expanded={isExpanded}
           aria-label={ariaLabel}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
         >
           {isExpanded ? (
             <ChevronUp className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
@@ -128,7 +129,7 @@ export const EditorCardHeader = forwardRef<HTMLDivElement, EditorCardHeaderProps
           </span>
           <span
             title={derivedIdTitle}
-            className={`hidden max-w-[18rem] shrink-0 truncate whitespace-nowrap rounded border border-[var(--border-subtle)] bg-[var(--surface-inset)] font-mono text-[11px] text-[var(--text-secondary)] sm:inline-block ${
+            className={`hidden max-w-72 shrink-0 truncate whitespace-nowrap rounded border border-[var(--border-subtle)] bg-[var(--surface-inset)] font-mono text-[11px] text-[var(--text-secondary)] sm:inline-block ${
               isPrimary ? 'px-2 py-0.5' : 'px-1.5 py-0.5'
             }`}
           >
@@ -137,7 +138,7 @@ export const EditorCardHeader = forwardRef<HTMLDivElement, EditorCardHeaderProps
           {extraTags}
         </button>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1 max-sm:gap-6">
           {reorderProps && (
             <ReorderButtons
               canMoveUp={reorderProps.canMoveUp}
@@ -147,16 +148,17 @@ export const EditorCardHeader = forwardRef<HTMLDivElement, EditorCardHeaderProps
               downLabel={reorderProps.downLabel}
             />
           )}
-          <button
-            type="button"
+          <DangerButton
+            size="xs"
+            touchTarget44
             disabled={deleteProps.disabled}
             onClick={deleteProps.onDelete}
             title={deleteProps.title}
             aria-label={deleteProps.ariaLabel}
-            className="rounded border border-[var(--status-danger-border)] bg-[var(--surface-1)] p-1 text-[var(--status-danger-text)] transition-colors hover:border-[var(--danger-solid-bg)] hover:bg-[var(--danger-solid-bg)] hover:text-white focus-visible:border-[var(--danger-solid-bg)] focus-visible:bg-[var(--danger-solid-bg)] focus-visible:text-white focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-30"
+            className="disabled:opacity-30"
           >
             <Trash2 className={isPrimary ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
-          </button>
+          </DangerButton>
         </div>
       </div>
     );

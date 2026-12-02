@@ -88,7 +88,11 @@ describe('CourseHeader', () => {
     const toggleBtn = screen.getByRole('button', { name: 'Expand course actions' });
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
     expect(toggleBtn).toHaveAttribute('aria-controls', 'course-header-extra-actions');
-    expect(toggleBtn).toHaveClass('sm:hidden');
+    expect(toggleBtn).toHaveClass('sm:hidden', 'max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
+    expect(toggleBtn.className).not.toMatch(/(?:^|\s|dark:)(?:bg-white|border-slate-|text-slate-|bg-slate-|#1b2436)/);
+
+    const bookmarkBtn = screen.getByRole('button', { name: 'Remove from bookmarks' });
+    expect(bookmarkBtn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
 
     const tray = container.querySelector('#course-header-extra-actions') as HTMLElement;
     expect(tray).toBeInTheDocument();
@@ -100,7 +104,17 @@ describe('CourseHeader', () => {
     fireEvent.click(toggleBtn);
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
     expect(toggleBtn).toHaveAttribute('aria-label', 'Collapse course actions');
-    expect(tray).toHaveClass('max-w-[calc(100vw-8.5rem)]', 'visible', 'overflow-x-auto');
+    expect(tray).toHaveClass(
+      'max-w-[calc(100vw-8.5rem)]',
+      'visible',
+      'overflow-x-auto',
+      'max-sm:py-1.5',
+      'max-sm:-my-1.5'
+    );
+    expect(screen.getByRole('button', { name: 'Delete Course' })).toHaveClass(
+      'max-sm:after:h-[44px]',
+      'max-sm:after:w-[44px]'
+    );
 
     const checklistTab = screen.getByRole('tab', { name: /Syllabus Checklist/i });
     expect(checklistTab).toHaveAttribute('aria-selected', 'false');

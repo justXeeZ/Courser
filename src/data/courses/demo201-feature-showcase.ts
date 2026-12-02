@@ -141,7 +141,7 @@ export const demo201FeatureShowcase: CourseTree = {
       description:
         'A six-lesson chapter demonstrating default-collapsed editor cards, sticky editor scrolling with Ch2 / L1 context badges, a 40-character lesson title, cross-chapter links, and a lesson-to-chapter prerequisite.',
       notes:
-        'Open this course in the editor to see all existing chapters and lessons load collapsed by default for a clean overview, then expand Chapter 2 to see the sticky context bar track your focus across all six sky-blue-accented sub-lessons.',
+        'Open this course in the editor to see all existing chapters and lessons load collapsed by default for a clean overview, then expand Chapter 2 to see the sticky context bar track your focus across all six burnt-peach-accented sub-lessons.',
       prerequisites: ['demo201-ch1-foundations-core-layouts'],
       resources: [
         {

@@ -1,9 +1,12 @@
-import { useEffect, useId, useState, type CSSProperties } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { Plus } from 'lucide-react';
 import { CustomFieldsEditor } from '@/components/editor/CustomFieldsEditor';
 import { EditorCardHeader } from '@/components/editor/EditorCardHeader';
 import { MaterialsEditor } from '@/components/editor/MaterialsEditor';
 import { PrerequisitePicker } from '@/components/editor/PrerequisitePicker';
+import { FormField } from '@/components/ui/FormField';
+import { fieldInputClass } from '@/components/ui/formFieldStyles';
+import { useMeasuredHeight } from '@/hooks/useMeasuredHeight';
 import { useStickyHeader } from '@/hooks/useStickyHeader';
 import {
   deriveSpineChildSupplementId,
@@ -82,33 +85,16 @@ export function SupplementEditorCard({
   const trackableId = useId();
 
   const isSpine = placement === 'spine';
-  const [headerHeight, setHeaderHeight] = useState<number>(48);
   const { headerRef, isStuck } = useStickyHeader(
     isExpanded,
     isSpine ? 120 : placement === 'lesson' ? 210 : 168
   );
-
-  useEffect(() => {
-    if (!isSpine) return;
-    const el = headerRef.current;
-    if (!el) return;
-
-    const measureHeader = () => {
-      const rectHeight = el.getBoundingClientRect().height;
-      const h = rectHeight > 0 ? rectHeight : el.offsetHeight;
-      if (h > 0) {
-        setHeaderHeight(h);
-      }
-    };
-
-    measureHeader();
-
-    if (typeof ResizeObserver === 'function') {
-      const observer = new ResizeObserver(measureHeader);
-      observer.observe(el);
-      return () => observer.disconnect();
-    }
-  }, [isSpine, isExpanded, node.title, derivedId, node.resources?.length, headerRef]);
+  const headerHeight = useMeasuredHeight(
+    headerRef,
+    [isExpanded, node.title, derivedId, node.resources?.length],
+    48,
+    { enabled: isSpine, preferBoundingRect: true }
+  );
 
   const titleErrorKey = errorPrefix ? `${errorPrefix}.title` : undefined;
   const summaryErrorKey = errorPrefix ? `${errorPrefix}.summary` : undefined;
@@ -148,7 +134,7 @@ export function SupplementEditorCard({
       }
       className={`editor-entry-teal ${
         isSpine
-          ? 'scroll-mt-[var(--editor-chapter-sticky-top,120px)] rounded-lg border border-slate-200 bg-white shadow-xs dark:border-slate-700/80 dark:bg-[#121926]'
+          ? 'scroll-mt-[var(--editor-chapter-sticky-top,120px)] rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] shadow-xs'
           : placement === 'lesson'
             ? 'scroll-mt-[var(--editor-lesson-supplement-sticky-top,210px)]'
             : 'scroll-mt-[var(--editor-lesson-sticky-top,168px)]'
@@ -199,13 +185,12 @@ export function SupplementEditorCard({
           }
         >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="sm:col-span-2">
-              <label
-                htmlFor={titleId}
-                className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-              >
-                Supplement Title *
-              </label>
+            <FormField
+              label="Supplement Title *"
+              htmlFor={titleId}
+              error={titleError}
+              className="sm:col-span-2"
+            >
               <input
                 id={titleId}
                 type="text"
@@ -221,27 +206,15 @@ export function SupplementEditorCard({
                 aria-invalid={Boolean(titleError)}
                 data-error-key={titleErrorKey}
                 data-field-error={titleError ? 'true' : undefined}
-                className={`w-full rounded-md border bg-[var(--surface-inset)] px-2.5 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none ${
-                  titleError
-                    ? 'border-[var(--status-danger-border)] ring-1 ring-[var(--status-danger-border)]/30'
-                    : 'border-[var(--border-strong)]'
-                }`}
+                className={fieldInputClass({
+                  hasError: Boolean(titleError),
+                  size: 'sm',
+                })}
               />
-              {titleError && (
-                <p role="alert" className="mt-1 text-[11px] text-[var(--status-danger-text)]">
-                  {titleError}
-                </p>
-              )}
-            </div>
+            </FormField>
 
             {isSpine && spineNode ? (
-              <div>
-                <label
-                  htmlFor={afterId}
-                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Spine Position
-                </label>
+              <FormField label="Spine Position" htmlFor={afterId}>
                 <select
                   id={afterId}
                   value={spineNode.afterChapterOrder}
@@ -252,7 +225,7 @@ export function SupplementEditorCard({
                     }))
                   }
                   aria-label="Spine Position"
-                  className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-inset)] px-2.5 py-1.5 text-sm text-[var(--text-primary)] focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none"
+                  className={fieldInputClass({ size: 'sm' })}
                 >
                   <option value={0}>Before Chapter 1</option>
                   {allChapters
@@ -264,15 +237,9 @@ export function SupplementEditorCard({
                       </option>
                     ))}
                 </select>
-              </div>
+              </FormField>
             ) : (
-              <div>
-                <label
-                  htmlFor={sideId}
-                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Branch Side
-                </label>
+              <FormField label="Branch Side" htmlFor={sideId}>
                 <select
                   id={sideId}
                   value={(node.side ?? 'auto') as SupplementSide | 'auto'}
@@ -284,7 +251,7 @@ export function SupplementEditorCard({
                     }));
                   }}
                   aria-label="Branch Side"
-                  className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-inset)] px-2.5 py-1.5 text-sm text-[var(--text-primary)] focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none"
+                  className={fieldInputClass({ size: 'sm' })}
                 >
                   <option value="auto">Auto</option>
                   <option
@@ -312,7 +279,7 @@ export function SupplementEditorCard({
                   {allowUpDown && <option value="up">Up</option>}
                   {allowUpDown && <option value="down">Down</option>}
                 </select>
-              </div>
+              </FormField>
             )}
           </div>
 
@@ -331,19 +298,13 @@ export function SupplementEditorCard({
                     trackable: e.target.checked ? undefined : false,
                   }))
                 }
-                className="h-3.5 w-3.5 rounded border-[var(--border-strong)] accent-[var(--accent-teal)]"
+                className="h-3.5 w-3.5 rounded border-[var(--border-strong)] accent-[var(--accent-teal)] focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
               />
               Trackable in course progress
             </label>
           </div>
 
-          <div>
-            <label
-              htmlFor={summaryId}
-              className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-            >
-              Summary *
-            </label>
+          <FormField label="Summary *" htmlFor={summaryId} error={summaryError}>
             <textarea
               id={summaryId}
               rows={2}
@@ -359,26 +320,15 @@ export function SupplementEditorCard({
               aria-invalid={Boolean(summaryError)}
               data-error-key={summaryErrorKey}
               data-field-error={summaryError ? 'true' : undefined}
-              className={`w-full rounded-md border bg-[var(--surface-inset)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none ${
-                summaryError
-                  ? 'border-[var(--status-danger-border)] ring-1 ring-[var(--status-danger-border)]/30'
-                  : 'border-[var(--border-strong)]'
-              }`}
+              className={fieldInputClass({
+                hasError: Boolean(summaryError),
+                size: 'xs',
+                className: 'rounded-md px-2.5 py-1.5',
+              })}
             />
-            {summaryError && (
-              <p role="alert" className="mt-1 text-[11px] text-[var(--status-danger-text)]">
-                {summaryError}
-              </p>
-            )}
-          </div>
+          </FormField>
 
-          <div>
-            <label
-              htmlFor={notesId}
-              className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-            >
-              Study Notes (optional)
-            </label>
+          <FormField label="Study Notes (optional)" htmlFor={notesId}>
             <textarea
               id={notesId}
               rows={2}
@@ -391,9 +341,12 @@ export function SupplementEditorCard({
               }
               placeholder="Optional notes, rubric details, or reminders..."
               aria-label="Supplement Notes"
-              className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-inset)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none"
+              className={fieldInputClass({
+                size: 'xs',
+                className: 'rounded-md px-2.5 py-1.5',
+              })}
             />
-          </div>
+          </FormField>
 
           <PrerequisitePicker
             chapters={allChapters}
@@ -480,7 +433,7 @@ export function SupplementEditorCard({
               <button
                 type="button"
                 onClick={onAddChild}
-                className="dashed-box inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--tag-teal-text)] transition-colors hover:border-[var(--tag-teal-border)] hover:bg-[var(--tag-teal-bg)]"
+                className="dashed-box inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--tag-teal-text)] transition-colors hover:border-[var(--tag-teal-border)] hover:bg-[var(--tag-teal-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Child Supplement

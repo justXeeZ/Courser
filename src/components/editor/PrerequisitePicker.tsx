@@ -81,25 +81,27 @@ export function PrerequisitePicker({
           tag: formatLessonPositionTag(chapter.order, lIdx + 1),
           title: lesson.title || 'Untitled Lesson',
         });
-        for (let cnIdx = 0; cnIdx < (lesson.supplements ?? []).length; cnIdx++) {
-          const cn = lesson.supplements![cnIdx];
-          if (cn.id === currentId) continue;
+        const lessonSupplements = lesson.supplements ?? [];
+        for (let supIdx = 0; supIdx < lessonSupplements.length; supIdx++) {
+          const sup = lessonSupplements[supIdx];
+          if (sup.id === currentId) continue;
           options.push({
-            id: cn.id,
+            id: sup.id,
             kind: 'supplement',
-            tag: formatLessonSupplementTag(chapter.order, lIdx + 1, cnIdx + 1),
-            title: cn.title || 'Untitled Supplement',
+            tag: formatLessonSupplementTag(chapter.order, lIdx + 1, supIdx + 1),
+            title: sup.title || 'Untitled Supplement',
           });
         }
       }
-      for (let cnIdx = 0; cnIdx < (chapter.supplements ?? []).length; cnIdx++) {
-        const cn = chapter.supplements![cnIdx];
-        if (cn.id === currentId) continue;
+      const chapterSupplements = chapter.supplements ?? [];
+      for (let supIdx = 0; supIdx < chapterSupplements.length; supIdx++) {
+        const sup = chapterSupplements[supIdx];
+        if (sup.id === currentId) continue;
         options.push({
-          id: cn.id,
+          id: sup.id,
           kind: 'supplement',
-          tag: formatChapterSupplementTag(chapter.order, cnIdx + 1),
-          title: cn.title || 'Untitled Supplement',
+          tag: formatChapterSupplementTag(chapter.order, supIdx + 1),
+          title: sup.title || 'Untitled Supplement',
         });
       }
     }
@@ -113,18 +115,18 @@ export function PrerequisitePicker({
     }
   }
 
-  spineSupplements.forEach((scn, sIdx) => {
+  spineSupplements.forEach((spineSup, sIdx) => {
     const options: PrerequisiteOption[] = [];
     const sTag = formatSpineSupplementTag(sIdx + 1);
-    if (scn.id !== currentId) {
+    if (spineSup.id !== currentId) {
       options.push({
-        id: scn.id,
+        id: spineSup.id,
         kind: 'supplement',
         tag: sTag,
-        title: scn.title || 'Untitled Supplement',
+        title: spineSup.title || 'Untitled Supplement',
       });
     }
-    (scn.children ?? []).forEach((child, cIdx) => {
+    (spineSup.children ?? []).forEach((child, cIdx) => {
       if (child.id === currentId) return;
       options.push({
         id: child.id,
@@ -135,8 +137,8 @@ export function PrerequisitePicker({
     });
     if (options.length > 0) {
       groups.push({
-        chapterId: scn.id,
-        groupTitle: `${sTag}: ${scn.title || 'Untitled Supplement'}`,
+        chapterId: spineSup.id,
+        groupTitle: `${sTag}: ${spineSup.title || 'Untitled Supplement'}`,
         options,
       });
     }

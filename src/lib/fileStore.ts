@@ -1,59 +1,125 @@
+import { blobToUint8Array } from '@/lib/fileRead';
 import type { MaterialFileRepository, StoredFileRecord } from '@/lib/storage/types';
-import type { CourseTree, LessonResource } from '@/types/course';
+import {
+  isReservedPrototypeKey,
+  type CourseTree,
+  type LessonResource,
+} from '@/types/course';
 
 export const FILE_DB_NAME = 'college_course_trees';
 export const FILE_DB_VERSION = 1;
 export const FILE_STORE_NAME = 'files';
 export const EDITOR_LEASE_STORAGE_KEY = 'college_course_trees_editor_lease';
+export const EDITOR_TAB_ID_SESSION_KEY = 'college_course_trees_editor_tab_id';
 export const EDITOR_LEASE_TTL_MS = 60_000;
 
-export function hasActiveEditorLease(): boolean {
+let fallbackEditorTabId: string | null = null;
+
+function generateTabId(): string {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function getEditorTabId(): string {
+  try {
+    const storage = typeof window !== 'undefined' ? window.sessionStorage : null;
+    if (storage) {
+      const existing = storage.getItem(EDITOR_TAB_ID_SESSION_KEY);
+      if (existing && !isReservedPrototypeKey(existing)) {
+        return existing;
+      }
+      const created = generateTabId();
+      storage.setItem(EDITOR_TAB_ID_SESSION_KEY, created);
+      return created;
+    }
+  } catch {
+    // Fall back to module-level ID when sessionStorage is unavailable
+  }
+  if (!fallbackEditorTabId) {
+    fallbackEditorTabId = generateTabId();
+  }
+  return fallbackEditorTabId;
+}
+
+function readEditorLeaseMap(now: number = Date.now()): Record<string, number> {
+  const map: Record<string, number> = {};
   try {
     const raw = window.localStorage.getItem(EDITOR_LEASE_STORAGE_KEY);
-    if (!raw) return false;
-    const ts = Number(raw);
-    return Number.isFinite(ts) && Date.now() - ts < EDITOR_LEASE_TTL_MS;
+    if (!raw) return map;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === 'number') {
+      if (Number.isFinite(parsed) && now - parsed < EDITOR_LEASE_TTL_MS) {
+        map.__legacy__ = parsed;
+      }
+      return map;
+    }
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      for (const [key, value] of Object.entries(parsed)) {
+        if (
+          !key ||
+          isReservedPrototypeKey(key) ||
+          typeof value !== 'number' ||
+          !Number.isFinite(value)
+        ) {
+          continue;
+        }
+        if (now - value < EDITOR_LEASE_TTL_MS) {
+          map[key] = value;
+        }
+      }
+    }
   } catch {
-    return false;
+    // Ignore storage or JSON parse errors
+  }
+  return map;
+}
+
+export function touchEditorLease(tabId: string = getEditorTabId()): void {
+  if (!tabId || isReservedPrototypeKey(tabId)) return;
+  try {
+    const now = Date.now();
+    const map = readEditorLeaseMap(now);
+    map[tabId] = now;
+    window.localStorage.setItem(EDITOR_LEASE_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage errors
   }
 }
 
-const INLINE_TAB_MIME_TYPES = new Set([
-  'application/pdf',
-  'video/mp4',
-  'video/webm',
-  'video/quicktime',
-  'video/x-m4v',
-  'video/ogg',
-  'audio/mpeg',
-  'audio/mp3',
-  'audio/wav',
-  'audio/x-wav',
-  'audio/wave',
-  'audio/mp4',
-  'audio/x-m4a',
-  'audio/webm',
-  'audio/ogg',
-]);
+export function clearEditorLease(tabId: string = getEditorTabId()): void {
+  try {
+    const map = readEditorLeaseMap();
+    if (Object.hasOwn(map, tabId)) {
+      delete map[tabId];
+    }
+    if (Object.keys(map).length === 0) {
+      window.localStorage.removeItem(EDITOR_LEASE_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(EDITOR_LEASE_STORAGE_KEY, JSON.stringify(map));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
-const INLINE_EXTENSION_MIME_FALLBACKS: Record<string, string> = {
-  '.pdf': 'application/pdf',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-  '.mov': 'video/quicktime',
-  '.m4v': 'video/x-m4v',
-  '.mp3': 'audio/mpeg',
-  '.wav': 'audio/wav',
-  '.m4a': 'audio/mp4',
-  '.ogg': 'audio/ogg',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-};
-
-const TEXT_CODE_MIME_TYPES = new Set(['application/json']);
+export function hasActiveEditorLease(options?: { excludeTabId?: string }): boolean {
+  const map = readEditorLeaseMap();
+  const excludeTabId = options?.excludeTabId;
+  for (const tabId of Object.keys(map)) {
+    if (excludeTabId !== undefined && tabId === excludeTabId) {
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
 
 export const TEXT_CODE_EXTENSIONS = new Set([
   '.txt',
@@ -76,15 +142,6 @@ export const TEXT_CODE_EXTENSIONS = new Set([
   '.ipynb',
   '.json',
 ]);
-
-const BLOCKED_INLINE_EXTENSIONS = new Set(['.svg', '.svgz', '.html', '.htm', '.xhtml']);
-const BLOCKED_INLINE_MIME_TYPES = new Set([
-  'image/svg+xml',
-  'text/html',
-  'application/xhtml+xml',
-]);
-
-const URL_REVOKE_DELAY_MS = 60_000;
 
 let persistRequested = false;
 
@@ -155,22 +212,7 @@ function waitForTransaction(tx: IDBTransaction): Promise<void> {
 }
 
 interface InternalStoredFileRecord extends StoredFileRecord {
-  data?: Uint8Array;
-}
-
-async function blobToUint8Array(blob: Blob): Promise<Uint8Array> {
-  if (typeof blob.arrayBuffer === 'function') {
-    return new Uint8Array(await blob.arrayBuffer());
-  }
-  if (typeof FileReader !== 'undefined') {
-    return new Promise<Uint8Array>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
-      reader.onerror = () => reject(reader.error ?? new Error('Failed to read Blob.'));
-      reader.readAsArrayBuffer(blob);
-    });
-  }
-  return new Uint8Array(await new Response(blob).arrayBuffer());
+  data?: Uint8Array<ArrayBuffer>;
 }
 
 function shouldStoreFallbackBytes(file: Blob): boolean {
@@ -227,7 +269,7 @@ export async function getFile(id: string): Promise<StoredFileRecord | undefined>
 
     let blob = result.blob;
     if (!(blob instanceof Blob) && result.data) {
-      blob = new Blob([new Uint8Array(result.data)], { type: result.mimeType });
+      blob = new Blob([result.data], { type: result.mimeType });
     }
 
     return {
@@ -335,78 +377,6 @@ export function collectReferencedFileIds(courses: Iterable<CourseTree>): Set<str
   }
 
   return referenced;
-}
-
-function getLowerExtension(fileName: string): string {
-  const trimmed = fileName.trim();
-  const lastDot = trimmed.lastIndexOf('.');
-  return lastDot >= 0 ? trimmed.slice(lastDot).toLowerCase() : '';
-}
-
-function isTextOrCodeFile(mimeType: string, extension: string): boolean {
-  if (BLOCKED_INLINE_MIME_TYPES.has(mimeType) || BLOCKED_INLINE_EXTENSIONS.has(extension)) {
-    return false;
-  }
-  return (
-    mimeType.startsWith('text/') ||
-    TEXT_CODE_MIME_TYPES.has(mimeType) ||
-    TEXT_CODE_EXTENSIONS.has(extension)
-  );
-}
-
-function isInlineTabMedia(mimeType: string, extension: string): boolean {
-  if (BLOCKED_INLINE_MIME_TYPES.has(mimeType) || BLOCKED_INLINE_EXTENSIONS.has(extension)) {
-    return false;
-  }
-  if (mimeType.startsWith('image/') || INLINE_TAB_MIME_TYPES.has(mimeType)) {
-    return true;
-  }
-  if (!mimeType || mimeType === 'application/octet-stream') {
-    return extension in INLINE_EXTENSION_MIME_FALLBACKS;
-  }
-  return false;
-}
-
-export async function openStoredFile(id: string): Promise<boolean> {
-  const record = await getFile(id);
-  if (!record) return false;
-
-  const mimeType = (record.mimeType || record.blob.type || '').split(';')[0].trim().toLowerCase();
-  const extension = getLowerExtension(record.name);
-
-  let blobToOpen = record.blob;
-  let openMode: 'tab' | 'download' = 'download';
-
-  if (isTextOrCodeFile(mimeType, extension)) {
-    blobToOpen = new Blob([record.blob], { type: 'text/plain' });
-    openMode = 'tab';
-  } else if (isInlineTabMedia(mimeType, extension)) {
-    const fallbackMime = INLINE_EXTENSION_MIME_FALLBACKS[extension];
-    if ((!record.blob.type || record.blob.type === 'application/octet-stream') && fallbackMime) {
-      blobToOpen = new Blob([record.blob], { type: fallbackMime });
-    }
-    openMode = 'tab';
-  }
-
-  const url = URL.createObjectURL(blobToOpen);
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, URL_REVOKE_DELAY_MS);
-
-  if (openMode === 'tab') {
-    window.open(url, '_blank', 'noopener,noreferrer');
-  } else {
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = record.name;
-    link.rel = 'noopener noreferrer';
-    link.style.display = 'none';
-    document.body?.appendChild(link);
-    link.click();
-    link.remove();
-  }
-
-  return true;
 }
 
 export const localMaterialFileRepository: MaterialFileRepository = {

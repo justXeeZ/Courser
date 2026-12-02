@@ -1,17 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { loadCoursesCatalog, CourseProvider } from '@/store/useCourseStore';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { BrowserRouter, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { CourseProvider } from '@/store/CourseProvider';
+import { loadCoursesCatalog } from '@/store/useCourseStore';
+import { ProgressProvider } from '@/store/ProgressProvider';
 import {
   PROGRESS_STORAGE_KEY,
-  ProgressProvider,
   loadProgressState,
   saveProgressState,
 } from '@/store/useProgressStore';
 import { ASSESSMENT_EXPORT_FORMAT } from '@/lib/assessmentExchange';
-import { deleteFile, getFile, listFileIds } from '@/lib/fileStore';
+import {
+  EDITOR_LEASE_STORAGE_KEY,
+  EDITOR_TAB_ID_SESSION_KEY,
+  clearEditorLease,
+  deleteFile,
+  getEditorTabId,
+  getFile,
+  listFileIds,
+  putFile,
+  touchEditorLease,
+} from '@/lib/fileStore';
+import { MAX_IMPORT_FILE_BYTES } from '@/lib/materialValidation';
+import * as courseIds from '@/lib/courseIds';
 import { EXAMPLE_COURSE_EXPORT } from '@/data/exampleCourseExport';
 import { CourseEditorPage } from '@/pages/CourseEditorPage';
+import App from '@/App';
 
 async function clearStoredFiles(): Promise<void> {
   const ids = await listFileIds();
@@ -59,6 +73,7 @@ function expandChapter1AndLesson1() {
 describe('CourseEditorPage & editor components', () => {
   beforeEach(async () => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     await clearStoredFiles();
   });
 
@@ -370,7 +385,7 @@ describe('CourseEditorPage & editor components', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Import Course/i }));
 
-    const dialog = screen.getByRole('dialog', { name: /Import Course/i });
+    const dialog = await screen.findByRole('dialog', { name: /Import Course/i }, { timeout: 5000 });
     const jsonTextarea = within(dialog).getByLabelText(/^Course JSON$/i);
     fireEvent.change(jsonTextarea, {
       target: { value: JSON.stringify(EXAMPLE_COURSE_EXPORT) },
@@ -394,7 +409,7 @@ describe('CourseEditorPage & editor components', () => {
     renderEditor('/editor/new');
 
     fireEvent.click(screen.getByRole('button', { name: /Import Course/i }));
-    const dialog = screen.getByRole('dialog', { name: /Import Course/i });
+    const dialog = await screen.findByRole('dialog', { name: /Import Course/i }, { timeout: 5000 });
     const jsonTextarea = within(dialog).getByLabelText(/^Course JSON$/i);
 
     // Invalid JSON shows inline error inside dialog
@@ -692,7 +707,7 @@ describe('CourseEditorPage & editor components', () => {
 
     // Open Build / Edit -> AssessmentBuilderModal
     fireEvent.click(lessonScope.getByRole('button', { name: /Build \/ Edit/i }));
-    const builderDialog = screen.getByRole('dialog');
+    const builderDialog = await screen.findByRole('dialog', {}, { timeout: 5000 });
     const builderScope = within(builderDialog);
 
     fireEvent.change(builderScope.getByLabelText(/Assessment title/i), {
@@ -933,7 +948,7 @@ describe('CourseEditorPage & editor components', () => {
     expect(screen.getByTestId('catalog-destination')).toBeInTheDocument();
   });
 
-  it('renders Live Tree Preview unframed (framed={false}) and uses 4-tier Light/Dark classes without legacy washes', () => {
+  it('renders Live Tree Preview unframed (framed={false}) and uses 4-tier Light/Dark classes without legacy washes', async () => {
     renderEditor('/editor/new');
 
     const mainEl = document.querySelector('main') as HTMLElement;
@@ -950,7 +965,7 @@ describe('CourseEditorPage & editor components', () => {
 
     // ImportCourseDialog uses updated Light/Dark dialog & inset classes
     fireEvent.click(screen.getByRole('button', { name: /Import Course/i }));
-    const dialog = screen.getByRole('dialog', { name: /Import Course/i });
+    const dialog = await screen.findByRole('dialog', { name: /Import Course/i }, { timeout: 5000 });
     expect(dialog.className).toContain('bg-[var(--surface-1)]');
     expect(within(dialog).getByLabelText(/^Course JSON$/i).className).toContain(
       'bg-[var(--surface-inset)]'
@@ -1413,9 +1428,8 @@ describe('CourseEditorPage & editor components', () => {
       'editor-custom-fields-container'
     );
     expect(customFieldsContainer.className).toContain('rounded-lg');
-    expect(customFieldsContainer.className).toContain('border-slate-200');
-    expect(customFieldsContainer.className).toContain('dark:border-slate-700/80');
-    expect(customFieldsContainer.className).toContain('dark:bg-[#121926]');
+    expect(customFieldsContainer.className).toContain('border-[var(--border-subtle)]');
+    expect(customFieldsContainer.className).toContain('bg-[var(--surface-1)]');
 
     // Add a child supplement to the spine supplement -> parent dynamically sets --editor-lesson-sticky-top
     fireEvent.click(within(spineCard).getByRole('button', { name: /Add Child Supplement/i }));
@@ -1564,5 +1578,845 @@ describe('CourseEditorPage & editor components', () => {
     expect(labelInput.parentElement?.className).toContain('sm:order-2');
     expect(valueInput.parentElement?.className).toContain('order-4');
     expect(valueInput.parentElement?.className).toContain('sm:order-3');
+  });
+
+  it('rejects reserved prototype-key slugs (constructor, prototype) in editor validation', () => {
+    renderEditor('/editor/new');
+
+    const slugInput = screen.getByLabelText(/URL Slug/i);
+    const stickyBar = screen.getByTestId('editor-sticky-bar');
+
+    for (const badSlug of ['constructor', 'prototype']) {
+      fireEvent.change(slugInput, { target: { value: badSlug } });
+      fireEvent.click(within(stickyBar).getByRole('button', { name: /^Save$/i }));
+      expect(
+        screen.getAllByText(/URL Slug cannot use a reserved prototype key/i).length
+      ).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('manages per-tab editor leases without clobbering sibling tabs and guards GC on Save/Delete when another tab has an active lease', async () => {
+    const orphanId = 'cs101-file-orphan99';
+    await putFile(orphanId, new Blob(['orphan']), 'orphan.txt', 'text/plain');
+
+    // Sibling tab holds an active lease
+    touchEditorLease('sibling-tab-1');
+
+    const { unmount } = renderEditor('/editor/new');
+    const currentTabId = getEditorTabId();
+    expect(window.sessionStorage.getItem(EDITOR_TAB_ID_SESSION_KEY)).toBe(currentTabId);
+
+    const leaseMapAfterMount = JSON.parse(
+      window.localStorage.getItem(EDITOR_LEASE_STORAGE_KEY) || '{}'
+    );
+    expect(leaseMapAfterMount['sibling-tab-1']).toBeTypeOf('number');
+    expect(leaseMapAfterMount[currentTabId]).toBeTypeOf('number');
+
+    // Save while sibling tab has an active lease -> GC MUST be skipped
+    const stickyBar = screen.getByTestId('editor-sticky-bar');
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Save$/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('course-view-destination')).toBeInTheDocument();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(await listFileIds()).toContain(orphanId);
+
+    // Unmount clears ONLY currentTabId, leaving sibling-tab-1 intact
+    unmount();
+    const leaseMapAfterUnmount = JSON.parse(
+      window.localStorage.getItem(EDITOR_LEASE_STORAGE_KEY) || '{}'
+    );
+    expect(leaseMapAfterUnmount['sibling-tab-1']).toBeTypeOf('number');
+    expect(leaseMapAfterUnmount[currentTabId]).toBeUndefined();
+
+    // Edit existing course while sibling-tab-1 is still active -> Delete skips GC
+    const { unmount: unmountEdit1 } = renderEditor('/course/cs101-new-college-course/edit');
+    fireEvent.click(screen.getByRole('button', { name: /Delete Course/i }));
+    const confirmDlg1 = screen.getByRole('dialog');
+    fireEvent.click(within(confirmDlg1).getByRole('button', { name: /^Delete Course$/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('catalog-destination')).toBeInTheDocument();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(await listFileIds()).toContain(orphanId);
+    unmountEdit1();
+
+    // Clear sibling-tab-1 lease, then Save in a single editor tab -> GC runs and deletes orphanId
+    clearEditorLease('sibling-tab-1');
+    renderEditor('/editor/new');
+    fireEvent.click(within(screen.getByTestId('editor-sticky-bar')).getByRole('button', { name: /^Save$/i }));
+    await waitFor(async () => {
+      expect(await listFileIds()).not.toContain(orphanId);
+    });
+  });
+
+  it('rejects > 50 MB JSON files before reading in ImportCourseDialog and MaterialsEditor while allowing <= 50 MB', async () => {
+    renderEditor('/editor/new');
+
+    // 1) ImportCourseDialog > 50 MB guard before file.text()
+    fireEvent.click(screen.getByRole('button', { name: /Import Course/i }));
+    const importDialog = await screen.findByRole(
+      'dialog',
+      { name: /Import Course/i },
+      { timeout: 5000 }
+    );
+    const courseFileInput = within(importDialog).getByLabelText('Upload course JSON file');
+
+    const oversizedCourseFile = new File(['{}'], 'huge.course.json', { type: 'application/json' });
+    Object.defineProperty(oversizedCourseFile, 'size', { value: MAX_IMPORT_FILE_BYTES + 1 });
+    const oversizedCourseTextSpy = vi.fn().mockResolvedValue('{}');
+    Object.defineProperty(oversizedCourseFile, 'text', { value: oversizedCourseTextSpy });
+
+    fireEvent.change(courseFileInput, { target: { files: [oversizedCourseFile] } });
+    await waitFor(() => {
+      expect(within(importDialog).getByRole('alert')).toHaveTextContent(/50 MB/i);
+    });
+    expect(oversizedCourseTextSpy).not.toHaveBeenCalled();
+
+    // Exactly 50 MB passes pre-read guard
+    const exactLimitCourseFile = new File(['{}'], 'exact.course.json', { type: 'application/json' });
+    Object.defineProperty(exactLimitCourseFile, 'size', { value: MAX_IMPORT_FILE_BYTES });
+    const exactCourseText = JSON.stringify(EXAMPLE_COURSE_EXPORT);
+    const exactCourseTextSpy = vi.fn().mockResolvedValue(exactCourseText);
+    Object.defineProperty(exactLimitCourseFile, 'text', { value: exactCourseTextSpy });
+
+    fireEvent.change(courseFileInput, { target: { files: [exactLimitCourseFile] } });
+    await waitFor(() => {
+      expect(exactCourseTextSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(within(importDialog).queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(within(importDialog).getByRole('button', { name: /Cancel/i }));
+
+    // 2) MaterialsEditor inline assessment JSON > 50 MB guard before file.text()
+    expandChapter1AndLesson1();
+    const lessonCard = document.querySelector('[data-edit-lesson]') as HTMLElement;
+    const lessonScope = within(lessonCard);
+    fireEvent.click(lessonScope.getByRole('button', { name: /Add Material/i }));
+    fireEvent.change(lessonScope.getByLabelText(/Resource kind/i), {
+      target: { value: 'exam' },
+    });
+    fireEvent.click(lessonScope.getByRole('button', { name: /^Interactive$/i }));
+    fireEvent.click(lessonScope.getByRole('button', { name: /Import JSON/i }));
+
+    const matFileInput = lessonScope.getByLabelText('Import assessment JSON file');
+    const oversizedAssessmentFile = new File(['{}'], 'huge.assessment.json', {
+      type: 'application/json',
+    });
+    Object.defineProperty(oversizedAssessmentFile, 'size', { value: MAX_IMPORT_FILE_BYTES + 1 });
+    const oversizedAssessmentTextSpy = vi.fn().mockResolvedValue('{}');
+    Object.defineProperty(oversizedAssessmentFile, 'text', { value: oversizedAssessmentTextSpy });
+
+    fireEvent.change(matFileInput, { target: { files: [oversizedAssessmentFile] } });
+    await waitFor(() => {
+      expect(lessonScope.getByRole('alert')).toHaveTextContent(/50 MB/i);
+    });
+    expect(oversizedAssessmentTextSpy).not.toHaveBeenCalled();
+  });
+
+  it('prunes dangling prerequisites across all levels when deleting populated chapters, lessons, and supplements and saves cleanly', async () => {
+    renderEditor('/course/demo201-feature-showcase/edit');
+
+    // Delete Ch2 (contains lessons + lesson supplements referenced by spine supplement)
+    const ch2Card = document.querySelectorAll('[data-edit-chapter]')[1] as HTMLElement;
+    fireEvent.click(within(ch2Card).getByRole('button', { name: /Delete chapter/i }));
+    const confirmCh2 = await screen.findByRole('dialog', { name: /Delete populated chapter/i });
+    fireEvent.click(within(confirmCh2).getByRole('button', { name: /Delete Chapter/i }));
+
+    // Delete Ch1's syllabus reference card supplement (chapter supplement)
+    const ch1Card = document.querySelectorAll('[data-edit-chapter]')[0] as HTMLElement;
+    const ch1SupCard = ch1Card.querySelector('[data-edit-supplement]') as HTMLElement | null;
+    if (ch1SupCard) {
+      fireEvent.click(within(ch1SupCard).getByRole('button', { name: /Delete/i }));
+    }
+
+    // Delete Spine Supplement 1 (Midterm Checkpoint + its child)
+    const spineCards = document.querySelectorAll('[data-edit-supplement]');
+    if (spineCards.length > 0) {
+      fireEvent.click(
+        within(spineCards[0] as HTMLElement).getByRole('button', { name: /Delete/i })
+      );
+    }
+
+    // Add a new chapter and save — no duplicate ID or dangling prerequisite errors should block Save
+    const stickyBar = screen.getByTestId('editor-sticky-bar');
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Add$/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Add Chapter/i }));
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Save$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('course-view-destination')).toBeInTheDocument();
+    });
+
+    const saved = loadCoursesCatalog().find((c) => c.slug === 'demo201-feature-showcase');
+    expect(saved).toBeDefined();
+    // Ch3/Ch4 no longer hold dangling prerequisites to deleted Ch2/supplements
+    const remainingIds = new Set(
+      saved!.chapters.flatMap((c) => [
+        c.id,
+        ...(c.supplements ?? []).map((s) => s.id),
+        ...c.lessons.flatMap((l) => [l.id, ...(l.supplements ?? []).map((s) => s.id)]),
+      ])
+    );
+    for (const ch of saved!.chapters) {
+      for (const prereq of ch.prerequisites ?? []) {
+        expect(remainingIds.has(prereq)).toBe(true);
+      }
+    }
+  });
+
+  it('prompts ConfirmDialog when deleting a lesson that contains only a child supplement', async () => {
+    renderEditor('/editor/new');
+    expandChapter1AndLesson1();
+
+    const lessonCard = document.querySelector('[data-edit-lesson]') as HTMLElement;
+    fireEvent.click(within(lessonCard).getByRole('button', { name: /Add Child Supplement/i }));
+
+    // Delete lesson -> ConfirmDialog must open because lesson.supplements is non-empty
+    fireEvent.click(within(lessonCard).getByRole('button', { name: /Delete Course Introduction/i }));
+    const confirmDialog = await screen.findByRole('dialog', {
+      name: /Delete populated sub-lesson/i,
+    });
+    expect(confirmDialog).toHaveTextContent(/contains supplements/i);
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: /Delete Sub-Lesson/i }));
+
+    expect(document.querySelector('[data-edit-lesson]')).toBeNull();
+  });
+
+  it('renders CourseNotFoundView with #main-content and catalog link when editing an unknown course slug', () => {
+    renderEditor('/course/nonexistent-course-404/edit');
+
+    const mainEl = document.getElementById('main-content');
+    expect(mainEl).not.toBeNull();
+    expect(screen.getByRole('heading', { name: /Course Not Found/i })).toBeInTheDocument();
+    expect(screen.getByText('nonexistent-course-404')).toBeInTheDocument();
+    const backLink = screen.getByRole('link', { name: /Back to All Courses/i });
+    expect(backLink).toHaveAttribute('href', '/');
+  });
+
+  it('adopts M3-C primitives, focus/touch-target parity, Info supplement icon, and FileReader fallback in ImportCourseDialog', async () => {
+    renderEditor('/editor/new');
+
+    // [DES-012] Tab buttons use justify-center & shrink-0 on SVG icons
+    const editorTab = screen.getByRole('tab', { name: /Course & Content Editor/i });
+    const previewTab = screen.getByRole('tab', { name: /Live Tree Preview/i });
+    expect(editorTab.className).toContain('justify-center');
+    expect(previewTab.className).toContain('justify-center');
+    expect(editorTab.querySelector('svg')?.getAttribute('class')).toContain('shrink-0');
+    expect(previewTab.querySelector('svg')?.getAttribute('class')).toContain('shrink-0');
+
+    // [DES-009] EditorStickyBar uses Info (not Sparkles) for Add Supplement
+    const stickyBar = screen.getByTestId('editor-sticky-bar');
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Add$/i }));
+    const addSupMenuItem = screen.getByRole('menuitem', { name: /Add Supplement/i });
+    expect(addSupMenuItem.querySelector('svg')?.className.baseVal ?? '').not.toContain('sparkles');
+
+    // [DES-019] EditorCardHeader delete button & sticky error dismiss X have 44px touch targets on < sm
+    const deleteLessonBtn = screen.getByRole('button', { name: /Delete Course Introduction/i });
+    expect(deleteLessonBtn.className).toContain('max-sm:after:h-[44px]');
+    fireEvent.change(screen.getByLabelText(/Course Title/i), { target: { value: '' } });
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Save$/i }));
+    const dismissErrBtn = within(stickyBar).getByRole('button', {
+      name: /Dismiss validation error/i,
+    });
+    expect(dismissErrBtn.className).toContain('max-sm:after:h-[44px]');
+
+    // [REUSE-001/002] Unsaved modal uses ModalShell & DangerButton for Discard Edits
+    fireEvent.click(screen.getByRole('link', { name: /All Courses/i }));
+    const unsavedDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
+    const discardBtn = within(unsavedDialog).getByRole('button', { name: /Discard Edits/i });
+    expect(discardBtn.className).toContain('border-[var(--status-danger-border)]');
+    fireEvent.click(within(unsavedDialog).getByRole('button', { name: /Keep Editing/i }));
+
+    // [REUSE-002/011] & [DES-006/019] ImportCourseDialog does not auto-focus X, gives X 44px touch target, and reads via FileReader when file.text is absent
+    fireEvent.click(screen.getByRole('button', { name: /Import Course/i }));
+    const importDialog = await screen.findByRole(
+      'dialog',
+      { name: /Import Course/i },
+      { timeout: 5000 }
+    );
+    const closeBtn = within(importDialog).getByRole('button', { name: /Close import dialog/i });
+    expect(document.activeElement).not.toBe(closeBtn);
+    expect(closeBtn.className).toContain('max-sm:after:h-[44px]');
+
+    const fileWithoutTextMethod = new File([JSON.stringify(EXAMPLE_COURSE_EXPORT)], 'fallback.course.json', {
+      type: 'application/json',
+    });
+    Object.defineProperty(fileWithoutTextMethod, 'text', { value: undefined });
+    fireEvent.change(within(importDialog).getByLabelText('Upload course JSON file'), {
+      target: { files: [fileWithoutTextMethod] },
+    });
+    await waitFor(() => {
+      expect(
+        (within(importDialog).getByLabelText(/^Course JSON$/i) as HTMLTextAreaElement).value
+      ).toContain('STAT101');
+    });
+    fireEvent.click(closeBtn);
+
+    // [DES-011] MaterialsEditor Auto-suggested kind keeps Sparkles and uses --status-info-* tokens
+    expandChapter1AndLesson1();
+    const lessonCard = document.querySelector('[data-edit-lesson]') as HTMLElement;
+    const lessonScope = within(lessonCard);
+    fireEvent.click(lessonScope.getByRole('button', { name: /Add Material/i }));
+    fireEvent.click(lessonScope.getByRole('button', { name: /^Upload$/i }));
+    const pptx = new File(['slides'], 'deck.pptx', {
+      type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    });
+    fireEvent.change(lessonScope.getByLabelText(/Upload material file/i), {
+      target: { files: [pptx] },
+    });
+    await waitFor(() => {
+      expect(lessonScope.getByText(/Auto-suggested kind: Slides/i)).toBeInTheDocument();
+    });
+    const autoSuggestedBadge = lessonScope.getByText(/Auto-suggested kind: Slides/i);
+    expect(autoSuggestedBadge.className).toContain('bg-[var(--status-info-bg)]');
+    expect(autoSuggestedBadge.className).toContain('text-[var(--status-info-text)]');
+  });
+
+  it('expands collapsed supplements at all 4 levels when only a supplement material resource is invalid on Save', () => {
+    renderEditor('/editor/new');
+
+    // 1) Lesson supplement: valid title/summary, invalid URL resource
+    const lessonCard = document.querySelector('[data-edit-lesson]') as HTMLElement;
+    fireEvent.click(within(lessonCard).getByRole('button', { name: /Add Child Supplement$/i }));
+    const lessonSupCard = lessonCard.querySelector('[data-edit-supplement]') as HTMLElement;
+    const lessonSupId = lessonSupCard.getAttribute('data-edit-supplement')!;
+    fireEvent.click(within(lessonSupCard).getByRole('button', { name: /Add Material/i }));
+    fireEvent.change(within(lessonSupCard).getByLabelText(/Material title/i), {
+      target: { value: 'Lesson Sup Resource' },
+    });
+    fireEvent.change(within(lessonSupCard).getByLabelText(/Material URL/i), {
+      target: { value: 'javascript:alert(1)' },
+    });
+
+    // 2) Chapter supplement: valid title/summary, missing material title
+    const chapterCard = document.querySelector('[data-edit-chapter]') as HTMLElement;
+    fireEvent.click(
+      within(chapterCard).getByRole('button', { name: /Add Child Supplement to Chapter 1/i })
+    );
+    const chapterSupCards = Array.from(chapterCard.querySelectorAll('[data-edit-supplement]')).filter(
+      (el) => !el.closest('[data-edit-lesson]')
+    );
+    const chapterSupCard = chapterSupCards[0] as HTMLElement;
+    const chapterSupId = chapterSupCard.getAttribute('data-edit-supplement')!;
+    fireEvent.click(within(chapterSupCard).getByRole('button', { name: /Add Material/i }));
+    fireEvent.change(within(chapterSupCard).getByLabelText(/Material URL/i), {
+      target: { value: 'https://example.com/chapter-ref' },
+    });
+
+    // 3) Spine supplement: valid title/summary, missing URL/file source
+    const stickyBar = screen.getByTestId('editor-sticky-bar');
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Add$/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Add Supplement/i }));
+    const spineSupCard = Array.from(document.querySelectorAll('[data-edit-supplement]')).find(
+      (el) => Boolean(el.querySelector('[data-sticky-header="supplement-spine"]'))
+    ) as HTMLElement;
+    const spineSupId = spineSupCard.getAttribute('data-edit-supplement')!;
+    fireEvent.click(within(spineSupCard).getByRole('button', { name: /Add Material/i }));
+    fireEvent.change(within(spineSupCard).getByLabelText(/Material title/i), {
+      target: { value: 'Spine Sup Resource' },
+    });
+
+    // 4) Spine child supplement: valid title/summary, invalid URL resource
+    fireEvent.click(within(spineSupCard).getByRole('button', { name: /Add Child Supplement/i }));
+    const spineChildSupCard = spineSupCard.querySelector('[data-edit-supplement]') as HTMLElement;
+    const spineChildSupId = spineChildSupCard.getAttribute('data-edit-supplement')!;
+    fireEvent.click(within(spineChildSupCard).getByRole('button', { name: /Add Material/i }));
+    fireEvent.change(within(spineChildSupCard).getByLabelText(/Material title/i), {
+      target: { value: 'Spine Child Resource' },
+    });
+    fireEvent.change(within(spineChildSupCard).getByLabelText(/Material URL/i), {
+      target: { value: 'https:invalid-url' },
+    });
+
+    // Collapse all chapters, lessons, and supplements before saving
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /Collapse all/i }));
+    expect(
+      chapterCard.querySelector(':scope > div > button[aria-expanded]')
+    ).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      spineSupCard.querySelector(':scope > div > button[aria-expanded]')
+    ).toHaveAttribute('aria-expanded', 'false');
+
+    // Click Save Course -> validation must fail and expand all 4 supplement levels + parent containers
+    fireEvent.click(screen.getByRole('button', { name: /^Save Course$/i }));
+
+    expect(within(stickyBar).getByRole('alert')).toBeInTheDocument();
+    expect(
+      chapterCard.querySelector(':scope > div > button[aria-expanded]')
+    ).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      document
+        .querySelector('[data-edit-lesson]')
+        ?.querySelector(':scope > div > button[aria-expanded]')
+    ).toHaveAttribute('aria-expanded', 'true');
+
+    for (const supId of [lessonSupId, chapterSupId, spineSupId, spineChildSupId]) {
+      const supEl = document.querySelector(`[data-edit-supplement="${supId}"]`) as HTMLElement | null;
+      expect(supEl).not.toBeNull();
+      expect(supEl!.querySelector(':scope > div > button[aria-expanded]')).toHaveAttribute(
+        'aria-expanded',
+        'true'
+      );
+      expect(supEl!.querySelector('[data-field-error="true"]')).not.toBeNull();
+    }
+  });
+
+  it('defers rekeyCourseContentIds to Live Tree Preview, avoids keystroke JSON.stringify, and reconciles isDirty across edits, undo, import, save, and slug switch [PERF-001/003]', async () => {
+    const rekeySpy = vi.spyOn(courseIds, 'rekeyCourseContentIds');
+    const stringifySpy = vi.spyOn(JSON, 'stringify');
+
+    const firstView = renderEditor('/editor/new');
+
+    // Lazy ImportCourseDialog & AssessmentBuilderModal are not mounted on initial render
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Loading')).not.toBeInTheDocument();
+
+    // 0 calls to rekeyCourseContentIds and 0 full-draft JSON.stringify calls on mount
+    expect(rekeySpy).toHaveBeenCalledTimes(0);
+    const initialDraftStringifyCount = stringifySpy.mock.calls.filter(
+      ([arg]) => typeof arg === 'object' && arg !== null && 'chapters' in arg
+    ).length;
+    expect(initialDraftStringifyCount).toBe(0);
+
+    // Keystrokes in editor tab trigger 0 rekeyCourseContentIds and 0 full-draft JSON.stringify calls
+    const titleInput = screen.getByLabelText(/Course Title/i) as HTMLInputElement;
+    const originalTitle = titleInput.value;
+    fireEvent.change(titleInput, { target: { value: 'Algorithms I' } });
+    fireEvent.change(screen.getByLabelText('Chapter 1 title'), {
+      target: { value: '1. Asymptotics' },
+    });
+    expect(rekeySpy).toHaveBeenCalledTimes(0);
+    const afterTypingDraftStringifyCount = stringifySpy.mock.calls.filter(
+      ([arg]) => typeof arg === 'object' && arg !== null && 'chapters' in arg
+    ).length;
+    expect(afterTypingDraftStringifyCount).toBe(0);
+
+    // beforeunload is synchronously prevented when dirty
+    const dirtyEvt = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(dirtyEvt);
+    expect(dirtyEvt.defaultPrevented).toBe(true);
+
+    // Switching to Live Tree Preview triggers rekeyCourseContentIds once; returning and typing triggers 0 more
+    fireEvent.click(screen.getByRole('tab', { name: /Live Tree Preview/i }));
+    expect(rekeySpy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('tab', { name: /Course & Content Editor/i }));
+    const returnedTitleInput = screen.getByLabelText(/Course Title/i) as HTMLInputElement;
+    fireEvent.change(returnedTitleInput, { target: { value: 'Algorithms II' } });
+    expect(rekeySpy).toHaveBeenCalledTimes(1);
+
+    // Test undo back to baseline -> immediate Back navigation skips Unsaved changes modal
+    fireEvent.change(returnedTitleInput, { target: { value: originalTitle } });
+    fireEvent.change(screen.getByLabelText('Chapter 1 title'), {
+      target: { value: '1. Foundations' },
+    });
+    // Undo immediately and click Back without waiting 300ms
+    fireEvent.click(screen.getByRole('link', { name: /All Courses/i }));
+    expect(screen.queryByRole('dialog', { name: /Unsaved changes/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('catalog-destination')).toBeInTheDocument();
+
+    // Re-mount editor to test debounced 300ms undo clearing beforeunload, import dirty state, save reset, and slug switch
+    firstView.unmount();
+    const secondView = renderEditor('/editor/new');
+
+    const freshTitleInput = screen.getByLabelText(/Course Title/i) as HTMLInputElement;
+    const baseTitle = freshTitleInput.value;
+    fireEvent.change(freshTitleInput, { target: { value: 'Temporary Title' } });
+    const dirtyBeforeUndo = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(dirtyBeforeUndo);
+    expect(dirtyBeforeUndo.defaultPrevented).toBe(true);
+
+    // Undo back to baseline and wait for 300ms debounced reconciliation
+    fireEvent.change(freshTitleInput, { target: { value: baseTitle } });
+    await waitFor(
+      () => {
+        const cleanAfterDebounce = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(cleanAfterDebounce);
+        expect(cleanAfterDebounce.defaultPrevented).toBe(false);
+      },
+      { timeout: 1500 }
+    );
+
+    // Import via lazy ImportCourseDialog sets isDirty = true
+    fireEvent.click(screen.getByRole('button', { name: /Import Course/i }));
+    const importDialog = await screen.findByRole(
+      'dialog',
+      { name: /Import Course/i },
+      { timeout: 5000 }
+    );
+    fireEvent.change(within(importDialog).getByLabelText(/^Course JSON$/i), {
+      target: { value: JSON.stringify(EXAMPLE_COURSE_EXPORT) },
+    });
+    fireEvent.click(within(importDialog).getByRole('button', { name: /Import Course/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /Import Course/i })).not.toBeInTheDocument();
+    });
+    const dirtyAfterImport = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(dirtyAfterImport);
+    expect(dirtyAfterImport.defaultPrevented).toBe(true);
+
+    // Save resets isDirty cleanly and navigates
+    fireEvent.click(within(screen.getByTestId('editor-sticky-bar')).getByRole('button', { name: /^Save$/i }));
+    await waitFor(() => {
+      expect(screen.getByTestId('course-view-destination')).toBeInTheDocument();
+    });
+
+    // Slug switch on a mounted CourseEditorPage resets baselineDraft & clears isDirty
+    secondView.unmount();
+    function SwitchSlugButton() {
+      const nav = useNavigate();
+      return (
+        <button
+          type="button"
+          onClick={() => nav('/course/demo201-feature-showcase/edit')}
+        >
+          Switch Course Slug
+        </button>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={['/course/guide101-quick-start/edit']}>
+        <CourseProvider>
+          <ProgressProvider>
+            <SwitchSlugButton />
+            <Routes>
+              <Route path="/course/:slug/edit" element={<CourseEditorPage />} />
+              <Route path="/" element={<div data-testid="catalog-destination">Catalog</div>} />
+            </Routes>
+          </ProgressProvider>
+        </CourseProvider>
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByLabelText(/Course Title/i), {
+      target: { value: 'Edited Guide Title' },
+    });
+    const dirtyBeforeSlugSwitch = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(dirtyBeforeSlugSwitch);
+    expect(dirtyBeforeSlugSwitch.defaultPrevented).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch Course Slug' }));
+    await waitFor(() => {
+      expect((screen.getByLabelText(/Course Code/i) as HTMLInputElement).value).toBe('DEMO201');
+    });
+    const cleanAfterSlugSwitch = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(cleanAfterSlugSwitch);
+    expect(cleanAfterSlugSwitch.defaultPrevented).toBe(false);
+  });
+
+  it('isolates dirty navigation click-capture guards across sibling App roots in the same document [GAP-T5-001]', async () => {
+    const rootA = render(
+      <MemoryRouter initialEntries={['/editor/new']}>
+        <App />
+      </MemoryRouter>
+    );
+    const rootB = render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    try {
+      const titleInputA = (await within(rootA.container).findByLabelText(
+        /Course Title/i,
+        {},
+        { timeout: 5000 }
+      )) as HTMLInputElement;
+      fireEvent.change(titleInputA, { target: { value: 'Dirty Root A Draft' } });
+
+      // Clicking a <Link> inside sibling Root B must navigate cleanly without triggering Root A's guard
+      const guideLinkB = within(rootB.container).getByRole('link', {
+        name: 'Quick Start: Using Course Trees',
+      });
+      fireEvent.click(guideLinkB);
+
+      expect(
+        await within(rootB.container).findByRole(
+          'heading',
+          { level: 1, name: 'Quick Start: Using Course Trees' },
+          { timeout: 5000 }
+        )
+      ).toBeInTheDocument();
+      expect(
+        within(rootA.container).queryByRole('dialog', { name: /Unsaved changes/i })
+      ).not.toBeInTheDocument();
+
+      // Clicking Root A's own Navbar <Link> still triggers Root A's UnsavedChangesDialog
+      fireEvent.click(within(rootA.container).getByRole('link', { name: /All Courses/i }));
+      expect(
+        await within(rootA.container).findByRole('dialog', { name: /Unsaved changes/i })
+      ).toBeInTheDocument();
+    } finally {
+      rootA.unmount();
+      rootB.unmount();
+    }
+  });
+
+  it('adjusts and clamps spine supplement afterChapterOrder when deleting chapters [GAP-T5-001]', () => {
+    // 1) 2-chapter draft with spine supplements at afterChapterOrder 1 and 2 -> delete Ch2
+    const firstMount = renderEditor('/editor/new');
+    const stickyBar = screen.getByTestId('editor-sticky-bar');
+
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Add$/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Add Chapter/i }));
+    expect(document.querySelectorAll('[data-edit-chapter]')).toHaveLength(2);
+
+    // Add Spine Supplement 1 (after Ch1)
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Add$/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Add Supplement/i }));
+    // Add Spine Supplement 2 (after Ch2)
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Add$/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Add Supplement/i }));
+
+    const spineCards = Array.from(document.querySelectorAll('[data-edit-supplement]')).filter(
+      (el) => Boolean(el.querySelector('[data-sticky-header="supplement-spine"]'))
+    ) as HTMLElement[];
+    expect(spineCards).toHaveLength(2);
+
+    const posSelect1 = within(spineCards[0]).getByLabelText('Spine Position') as HTMLSelectElement;
+    const posSelect2 = within(spineCards[1]).getByLabelText('Spine Position') as HTMLSelectElement;
+    fireEvent.change(posSelect1, { target: { value: '1' } });
+    fireEvent.change(posSelect2, { target: { value: '2' } });
+    expect(posSelect1.value).toBe('1');
+    expect(posSelect2.value).toBe('2');
+
+    // Delete Chapter 2 -> afterChapterOrder 2 must clamp to 1 (matching remaining Ch1)
+    const ch2Card = document.querySelectorAll('[data-edit-chapter]')[1] as HTMLElement;
+    fireEvent.click(within(ch2Card).getByRole('button', { name: /Delete chapter/i }));
+    const confirmCh2 = screen.queryByRole('dialog', { name: /Delete populated chapter/i });
+    if (confirmCh2) {
+      fireEvent.click(within(confirmCh2).getByRole('button', { name: /Delete Chapter/i }));
+    }
+
+    expect(document.querySelectorAll('[data-edit-chapter]')).toHaveLength(1);
+    expect(posSelect1.value).toBe('1');
+    expect(posSelect2.value).toBe('1');
+
+    // Save and verify persisted afterChapterOrder values are clamped within 0..1
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Save$/i }));
+    expect(screen.getByTestId('course-view-destination')).toBeInTheDocument();
+    const savedCourse = loadCoursesCatalog().find((c) => c.slug === 'cs101-new-college-course');
+    expect(savedCourse?.supplements?.map((s) => s.afterChapterOrder)).toEqual([1, 1]);
+
+    firstMount.unmount();
+
+    // 2) Fresh 2-chapter draft with spine supplement at afterChapterOrder 2 -> delete Ch1 -> adjusts 2 -> 1
+    renderEditor('/editor/new');
+    const stickyBar2 = screen.getByTestId('editor-sticky-bar');
+    fireEvent.click(within(stickyBar2).getByRole('button', { name: /^Add$/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Add Chapter/i }));
+    fireEvent.click(within(stickyBar2).getByRole('button', { name: /^Add$/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Add Supplement/i }));
+
+    const spineCardB = Array.from(document.querySelectorAll('[data-edit-supplement]')).find(
+      (el) => Boolean(el.querySelector('[data-sticky-header="supplement-spine"]'))
+    ) as HTMLElement;
+    const posSelectB = within(spineCardB).getByLabelText('Spine Position') as HTMLSelectElement;
+    fireEvent.change(posSelectB, { target: { value: '2' } });
+    expect(posSelectB.value).toBe('2');
+
+    const ch1Card = document.querySelectorAll('[data-edit-chapter]')[0] as HTMLElement;
+    fireEvent.click(within(ch1Card).getByRole('button', { name: /Delete chapter/i }));
+    const confirmCh1 = screen.queryByRole('dialog', { name: /Delete populated chapter/i });
+    if (confirmCh1) {
+      fireEvent.click(within(confirmCh1).getByRole('button', { name: /Delete Chapter/i }));
+    }
+
+    expect(document.querySelectorAll('[data-edit-chapter]')).toHaveLength(1);
+    expect(posSelectB.value).toBe('1');
+  });
+
+  it('handles browser Back (popstate) Discard Edits, valid Save & Leave, and invalid Save & Leave without trap loops [GAP-T5-001]', () => {
+    function renderDirtyHistoryEditor() {
+      return render(
+        <MemoryRouter initialEntries={['/', '/editor/new']} initialIndex={1}>
+          <CourseProvider>
+            <ProgressProvider>
+              <Routes>
+                <Route path="/editor/new" element={<CourseEditorPage />} />
+                <Route path="/course/:slug" element={<div data-testid="course-view-destination">Course Page</div>} />
+                <Route path="/" element={<div data-testid="catalog-destination">Catalog</div>} />
+              </Routes>
+            </ProgressProvider>
+          </CourseProvider>
+        </MemoryRouter>
+      );
+    }
+
+    // 1) Discard Edits on popstate exits cleanly without re-opening UnsavedChangesDialog
+    const discardView = renderDirtyHistoryEditor();
+    fireEvent.change(screen.getByLabelText(/Course Title/i), {
+      target: { value: 'PopState Discard Course' },
+    });
+
+    fireEvent(window, new PopStateEvent('popstate'));
+    const discardDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
+    fireEvent.click(within(discardDialog).getByRole('button', { name: /Discard Edits/i }));
+    // Simulate navigate(-1) browser popstate firing right after Discard Edits
+    fireEvent(window, new PopStateEvent('popstate'));
+
+    expect(screen.queryByRole('dialog', { name: /Unsaved changes/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('catalog-destination')).toBeInTheDocument();
+    discardView.unmount();
+
+    // 2) Valid Save & Leave on popstate saves course and exits cleanly without re-trapping
+    const validSaveView = renderDirtyHistoryEditor();
+    fireEvent.change(screen.getByLabelText(/Course Code/i), {
+      target: { value: 'BACK201' },
+    });
+    fireEvent.change(screen.getByLabelText(/Course Title/i), {
+      target: { value: 'PopState Valid Save Course' },
+    });
+
+    fireEvent(window, new PopStateEvent('popstate'));
+    const validDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
+    fireEvent.click(within(validDialog).getByRole('button', { name: /Save & Leave/i }));
+    // Simulate navigate(-1) browser popstate firing right after Save & Leave
+    fireEvent(window, new PopStateEvent('popstate'));
+
+    expect(screen.queryByRole('dialog', { name: /Unsaved changes/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId('catalog-destination')).toBeInTheDocument();
+    expect(
+      loadCoursesCatalog().some((c) => c.title === 'PopState Valid Save Course')
+    ).toBe(true);
+    validSaveView.unmount();
+
+    // 3) Invalid Save & Leave stays on editor and keeps subsequent popstate events guarded
+    const invalidSaveView = renderDirtyHistoryEditor();
+    fireEvent.change(screen.getByLabelText(/Course Title/i), {
+      target: { value: '' },
+    });
+
+    fireEvent(window, new PopStateEvent('popstate'));
+    const invalidDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
+    fireEvent.click(within(invalidDialog).getByRole('button', { name: /Save & Leave/i }));
+
+    expect(screen.queryByTestId('catalog-destination')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('editor-sticky-bar')).getByRole('alert')).toBeInTheDocument();
+
+    // Subsequent popstate must still open UnsavedChangesDialog
+    fireEvent(window, new PopStateEvent('popstate'));
+    expect(screen.getByRole('dialog', { name: /Unsaved changes/i })).toBeInTheDocument();
+    invalidSaveView.unmount();
+  });
+
+  it('resets stranded bypassPopStateRef after 150ms when navigate(-1) is a no-op and bypasses real BrowserRouter popstate on Discard Edits [BUG-T5-003]', async () => {
+    // 1) No-op navigate(-1) at MemoryRouter initialIndex: 0 must not strand bypassPopStateRef
+    vi.useFakeTimers();
+    const noopView = render(
+      <MemoryRouter initialEntries={['/editor/new']} initialIndex={0}>
+        <CourseProvider>
+          <ProgressProvider>
+            <Routes>
+              <Route path="/editor/new" element={<CourseEditorPage />} />
+              <Route path="/" element={<div data-testid="catalog-destination">Catalog</div>} />
+            </Routes>
+          </ProgressProvider>
+        </CourseProvider>
+      </MemoryRouter>
+    );
+
+    try {
+      fireEvent.change(screen.getByLabelText(/Course Title/i), {
+        target: { value: 'No-op Back Draft' },
+      });
+
+      fireEvent(window, new PopStateEvent('popstate'));
+      const firstDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
+      fireEvent.click(within(firstDialog).getByRole('button', { name: /Discard Edits/i }));
+
+      // Editor remains mounted because initialIndex is 0 (no prior entry -> no popstate emitted)
+      expect(screen.getByLabelText(/Course Title/i)).toBeInTheDocument();
+
+      // Advance past 150ms fallback reset so subsequent popstate events remain guarded
+      act(() => {
+        vi.advanceTimersByTime(160);
+      });
+      vi.useRealTimers();
+
+      fireEvent(window, new PopStateEvent('popstate'));
+      expect(screen.getByRole('dialog', { name: /Unsaved changes/i })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+      noopView.unmount();
+    }
+
+    // 2) Real BrowserRouter popstate bypass exercise (window.history.pushState + navigate(-1))
+    const originalUrl =
+      `${window.location.pathname}${window.location.search}${window.location.hash}` || '/';
+    let browserView: ReturnType<typeof render> | null = null;
+
+    try {
+      // 2a) Unmocked BrowserRouter: handlePopState pushes current URL, navigate(-1) emits a real async popstate
+      window.history.pushState(null, '', '/');
+      window.history.pushState(null, '', '/editor/new');
+
+      browserView = render(
+        <BrowserRouter>
+          <CourseProvider>
+            <ProgressProvider>
+              <Routes>
+                <Route path="/editor/new" element={<CourseEditorPage />} />
+                <Route path="/" element={<div data-testid="catalog-destination">Catalog</div>} />
+              </Routes>
+            </ProgressProvider>
+          </CourseProvider>
+        </BrowserRouter>
+      );
+
+      fireEvent.change(screen.getByLabelText(/Course Title/i), {
+        target: { value: 'BrowserRouter PopState Draft' },
+      });
+
+      fireEvent(window, new PopStateEvent('popstate'));
+      const dialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
+
+      const asyncPopStatePromise = new Promise<void>((resolve) => {
+        window.addEventListener('popstate', () => resolve(), { once: true });
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: /Discard Edits/i }));
+      await asyncPopStatePromise;
+
+      expect(screen.queryByRole('dialog', { name: /Unsaved changes/i })).not.toBeInTheDocument();
+      browserView.unmount();
+      browserView = null;
+
+      // 2b) BrowserRouter landing on '/': intercept pushState duplicate from synthetic popstate so navigate(-1) pops to '/'
+      window.history.pushState(null, '', '/');
+      window.history.pushState(null, '', '/editor/new');
+
+      browserView = render(
+        <BrowserRouter>
+          <CourseProvider>
+            <ProgressProvider>
+              <Routes>
+                <Route path="/editor/new" element={<CourseEditorPage />} />
+                <Route path="/" element={<div data-testid="catalog-destination">Catalog</div>} />
+              </Routes>
+            </ProgressProvider>
+          </CourseProvider>
+        </BrowserRouter>
+      );
+
+      fireEvent.change(screen.getByLabelText(/Course Title/i), {
+        target: { value: 'BrowserRouter PopState Exit To Root' },
+      });
+
+      const pushStateSpy = vi.spyOn(window.history, 'pushState').mockImplementation(() => {});
+      fireEvent(window, new PopStateEvent('popstate'));
+      expect(pushStateSpy).toHaveBeenCalledTimes(1);
+      pushStateSpy.mockRestore();
+
+      const dialogToRoot = screen.getByRole('dialog', { name: /Unsaved changes/i });
+      fireEvent.click(within(dialogToRoot).getByRole('button', { name: /Discard Edits/i }));
+
+      expect(await screen.findByTestId('catalog-destination')).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 40));
+
+      expect(screen.getByTestId('catalog-destination')).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/');
+      expect(screen.queryByRole('dialog', { name: /Unsaved changes/i })).not.toBeInTheDocument();
+    } finally {
+      browserView?.unmount();
+      window.history.replaceState(null, '', originalUrl);
+    }
   });
 });

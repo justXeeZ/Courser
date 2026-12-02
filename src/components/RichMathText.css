@@ -1,0 +1,26 @@
+/* KaTeX legibility in Light & Dark modes */
+.dark .katex {
+  color: #f8fafc;
+}
+
+.dark .katex .frac-line,
+.dark .katex .overline-line,
+.dark .katex .underline-line,
+.dark .katex .hline {
+  border-color: currentColor;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding-block: 0.25rem;
+}
+
+.katex-error {
+  color: #dc2626;
+}
+
+.dark .katex-error {
+  color: #f87171;
+}

@@ -71,4 +71,13 @@ describe('mathRender & RichMathText', () => {
     expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
     expect(container.querySelector('.katex')).not.toBeNull();
   });
+
+  it('caps KaTeX rule sizing (maxSize: 20) and macro expansions (maxExpand: 1000) without throwing', () => {
+    const hugeRule = renderMathToHtml('\\rule{9999em}{9999em}', false);
+    expect(hugeRule).toContain('width:20em');
+    expect(hugeRule).toContain('height:20em');
+
+    const recursiveMacro = renderMathToHtml('\\def\\a{\\a\\a}\\a', false);
+    expect(recursiveMacro).toContain('katex-error');
+  });
 });
