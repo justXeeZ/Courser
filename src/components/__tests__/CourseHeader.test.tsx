@@ -96,7 +96,8 @@ describe('CourseHeader', () => {
 
     const tray = container.querySelector('#course-header-extra-actions') as HTMLElement;
     expect(tray).toBeInTheDocument();
-    expect(tray).toHaveClass('max-w-0', 'invisible');
+    expect(tray).toHaveClass('max-w-0', 'invisible', 'overflow-x-clip');
+    expect(tray).not.toHaveClass('overflow-x-auto');
 
     // Tray sits immediately before the toggle button (reveals horizontally to the left)
     expect(tray.nextElementSibling).toBe(toggleBtn);
@@ -106,19 +107,29 @@ describe('CourseHeader', () => {
     expect(toggleBtn).toHaveAttribute('aria-label', 'Collapse course actions');
     expect(tray.parentElement?.parentElement).toHaveClass('flex-nowrap');
     expect(tray).toHaveClass(
-      'min-w-0',
-      'max-w-full',
+      'justify-end',
+      'gap-0.5',
+      'max-w-48',
       'visible',
-      'overflow-x-auto',
+      'overflow-x-clip',
       'max-sm:py-1.5',
       'max-sm:-my-1.5'
     );
-    expect(tray).not.toHaveClass('max-sm:gap-3', 'max-sm:px-1.5');
+    expect(tray).not.toHaveClass('overflow-x-auto', 'max-sm:gap-3', 'max-sm:px-1.5');
+    for (const control of [
+      screen.getByRole('link', { name: 'Edit Course' }),
+      screen.getByRole('button', { name: 'Export Course' }),
+      screen.getByRole('button', { name: 'Backup Progress' }),
+      screen.getByRole('button', { name: 'Download SVG' }),
+      screen.getByRole('button', { name: 'Delete Course' }),
+    ]) {
+      expect(control).toHaveClass('h-8', 'min-w-8', 'px-2!');
+    }
     expect(screen.getByRole('button', { name: 'Delete Course' })).toHaveClass(
       'max-sm:after:h-[44px]',
       'max-sm:after:-inset-x-0.5',
-      'px-1.5!',
-      'sm:px-2!'
+      'min-w-8',
+      'px-2!'
     );
 
     const checklistTab = screen.getByRole('tab', { name: /Syllabus Checklist/i });

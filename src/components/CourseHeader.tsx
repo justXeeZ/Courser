@@ -34,6 +34,8 @@ interface CourseHeaderProps {
 const REVEAL_LABEL_CLASS =
   'max-w-0 overflow-hidden whitespace-nowrap text-xs font-medium opacity-0 transition-all duration-300 ease-out group-hover/btn:ml-1.5 group-hover/btn:max-w-[9rem] group-hover/btn:opacity-100 group-focus-visible/btn:ml-1.5 group-focus-visible/btn:max-w-[9rem] group-focus-visible/btn:opacity-100 sm:text-sm';
 
+const EXTRA_ACTION_BUTTON_CLASS = 'group/btn h-8 min-w-8 shrink-0 gap-0! px-2!';
+
 export function CourseHeader({
   course,
   bookmarked,
@@ -52,7 +54,7 @@ export function CourseHeader({
     <section className="overflow-x-clip border-b border-[var(--border-subtle)] bg-[var(--surface-1)]">
       <div className="mx-auto max-w-5xl px-4 pt-5 sm:px-6 sm:pt-7">
         {/* Top Row: Back link + Action buttons */}
-        <div className="mb-4 flex flex-nowrap items-center justify-between gap-2">
+        <div className="mb-4 flex flex-nowrap items-center justify-between gap-1 sm:gap-2">
           <Link
             to="/"
             className="link-dotted inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
@@ -61,14 +63,14 @@ export function CourseHeader({
             All Courses
           </Link>
 
-          <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-1.5">
+          <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
             {/* Extra action controls: horizontally reveal to the left of mobile toggle */}
             <div
               id="course-header-extra-actions"
-              className={`flex items-center justify-start gap-1 transition-all duration-300 ease-out sm:pointer-events-auto sm:visible sm:max-w-none sm:justify-end sm:gap-1.5 sm:overflow-visible sm:opacity-100 ${
+              className={`flex items-center justify-end gap-0.5 transition-all duration-300 ease-out max-sm:py-1.5 max-sm:-my-1.5 sm:pointer-events-auto sm:visible sm:max-w-none sm:gap-1.5 sm:overflow-visible sm:opacity-100 ${
                 actionsExpanded
-                  ? 'pointer-events-auto visible min-w-0 max-w-full overflow-x-auto opacity-100 max-sm:py-1.5 max-sm:-my-1.5'
-                  : 'pointer-events-none invisible max-w-0 overflow-hidden opacity-0'
+                  ? 'pointer-events-auto visible max-w-48 overflow-x-clip opacity-100'
+                  : 'pointer-events-none invisible max-w-0 overflow-x-clip opacity-0'
               }`}
             >
               <Link
@@ -79,7 +81,7 @@ export function CourseHeader({
                   variant: 'secondary',
                   size: 'xs',
                   touchTargetCompact: true,
-                  className: 'group/btn h-8 shrink-0 gap-0! px-1.5! sm:px-2!',
+                  className: EXTRA_ACTION_BUTTON_CLASS,
                 })}
               >
                 <Pencil className="h-3.5 w-3.5 shrink-0" />
@@ -93,7 +95,7 @@ export function CourseHeader({
                 onClick={onOpenExport}
                 title="Export Course"
                 aria-label="Export Course"
-                className="group/btn h-8 shrink-0 gap-0! px-1.5! sm:px-2!"
+                className={EXTRA_ACTION_BUTTON_CLASS}
               >
                 <FileArchive className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Export Course</span>
@@ -106,7 +108,7 @@ export function CourseHeader({
                 onClick={onOpenBackup}
                 title="Backup Progress"
                 aria-label="Backup Progress"
-                className="group/btn h-8 shrink-0 gap-0! px-1.5! sm:px-2!"
+                className={EXTRA_ACTION_BUTTON_CLASS}
               >
                 <Save className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Backup Progress</span>
@@ -119,7 +121,7 @@ export function CourseHeader({
                 onClick={onDownloadSvg}
                 title="Download SVG"
                 aria-label="Download SVG"
-                className="group/btn h-8 shrink-0 gap-0! px-1.5! sm:px-2!"
+                className={EXTRA_ACTION_BUTTON_CLASS}
               >
                 <Download className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Download SVG</span>
@@ -131,7 +133,7 @@ export function CourseHeader({
                 onClick={onRequestDelete}
                 title="Delete Course"
                 aria-label="Delete Course"
-                className="group/btn h-8 shrink-0 gap-0! rounded-md px-1.5! sm:px-2!"
+                className={`${EXTRA_ACTION_BUTTON_CLASS} rounded-md`}
               >
                 <Trash2 className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Delete Course</span>
