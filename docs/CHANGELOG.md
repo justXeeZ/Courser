@@ -9,6 +9,11 @@ Version headings use `[MAJOR.MINOR.PATCH]` (with an optional `.a-z` suffix) clas
 - **`PATCH`**: Localized bug fixes, small UI polish, or targeted hardening without new features or breaking changes.
 - **`.a-z` suffix**: Follow-up documentation, audit, or metadata entries under the same release without changing app behavior.
 
+## [1.5.0.a]
+
+### Changed
+- **Package Metadata & Docs Cleanup**: Updated `package.json` and `package-lock.json` from `"college-course-trees"` (`"0.1.0"`) to `"courser"` (`"1.5.0"`) to match the Courser brand and `CHANGELOG.md` release history; documented in `docs/CHANGE_PROTOCOL.md` that `package.json` / `package-lock.json` `"version"` stays synced to the `[MAJOR.MINOR.PATCH]` base of `CHANGELOG.md` (omitting `.a-z` suffixes); consolidated remaining `style={{}}` rules into `docs/DESIGN.md`, removed `docs/AUDIT_REPORT.md` and `docs/ISSUES.md` (and their stale doc links), noted in `docs/AGENTS.md` that `docs/TODO.md` is a volatile PM scratchpad, and unified `exampleCourseExport.ts` on `CourseExportEnvelope` from `courseExchange.ts`.
+
 ## [1.5.0]
 
 ### Added
@@ -34,8 +39,8 @@ Version headings use `[MAJOR.MINOR.PATCH]` (with an optional `.a-z` suffix) clas
 ## [1.4.1.b]
 
 ### Changed
-- Added [`AUDIT_REPORT.md`](./AUDIT_REPORT.md) with the full-repository baseline, reusability (`B1`–`B3`), design consistency (`C1`–`C4`), dead-code, code-quality, local-first security, performance, and documentation integrity findings plus an ordered fix roadmap.
-- Hardened repository documentation: added [`COMPONENTS.md`](./COMPONENTS.md) and [`CODE_QUALITY.md`](./CODE_QUALITY.md), added the Reuse-First Gate and decision-record template to [`AGENTS.md`](./AGENTS.md) and [`CHANGE_PROTOCOL.md`](./CHANGE_PROTOCOL.md), added anti-drift scales and synced layout/drawer specs in [`DESIGN.md`](./DESIGN.md), updated [`DATA_MODEL.md`](./DATA_MODEL.md) (`collectReferencedFileIds`), cleaned up documentation maps in [`AGENTS.md`](./AGENTS.md) and [`SPEC.md`](./SPEC.md), reopened/updated stale items in [`ISSUES.md`](./ISSUES.md), and documented `public/404.html` `keep = 1` in [`../README.md`](../README.md). No source code or configuration files changed.
+- Added `AUDIT_REPORT.md` (since removed) with the full-repository baseline, reusability (`B1`–`B3`), design consistency (`C1`–`C4`), dead-code, code-quality, local-first security, performance, and documentation integrity findings plus an ordered fix roadmap.
+- Hardened repository documentation: added [`COMPONENTS.md`](./COMPONENTS.md) and [`CODE_QUALITY.md`](./CODE_QUALITY.md), added the Reuse-First Gate and decision-record template to [`AGENTS.md`](./AGENTS.md) and [`CHANGE_PROTOCOL.md`](./CHANGE_PROTOCOL.md), added anti-drift scales and synced layout/drawer specs in [`DESIGN.md`](./DESIGN.md), updated [`DATA_MODEL.md`](./DATA_MODEL.md) (`collectReferencedFileIds`), cleaned up documentation maps in [`AGENTS.md`](./AGENTS.md) and [`SPEC.md`](./SPEC.md), reopened/updated stale items in `ISSUES.md` (since removed), and documented `public/404.html` `keep = 1` in [`../README.md`](../README.md). No source code or configuration files changed.
 
 ## [1.4.1.a]
 

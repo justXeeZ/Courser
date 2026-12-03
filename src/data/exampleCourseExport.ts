@@ -1,20 +1,4 @@
-import type { CourseTree } from '@/types/course';
-
-export interface CourseExportAttachment {
-  id: string;
-  name: string;
-  mimeType: string;
-  sizeBytes: number;
-  dataBase64: string;
-}
-
-export interface CourseExportEnvelope {
-  format: 'college-course-tree';
-  version: 1;
-  exportedAt: string;
-  course: CourseTree;
-  attachments?: CourseExportAttachment[];
-}
+import type { CourseExportEnvelope } from '@/lib/courseExchange';
 
 export const EXAMPLE_COURSE_EXPORT: CourseExportEnvelope = {
   format: 'college-course-tree',

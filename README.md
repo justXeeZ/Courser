@@ -17,7 +17,7 @@ npm run lint
 npm run build
 ```
 
-Documentation lives in [`docs/`](./docs/); the complete map starts in [`docs/SPEC.md`](./docs/SPEC.md) (see also [`docs/COMPONENTS.md`](./docs/COMPONENTS.md), [`docs/CODE_QUALITY.md`](./docs/CODE_QUALITY.md), [`docs/ISSUES.md`](./docs/ISSUES.md), and [`docs/CHANGELOG.md`](./docs/CHANGELOG.md)).
+Documentation lives in [`docs/`](./docs/); the complete map starts in [`docs/SPEC.md`](./docs/SPEC.md) (see also [`docs/COMPONENTS.md`](./docs/COMPONENTS.md), [`docs/CODE_QUALITY.md`](./docs/CODE_QUALITY.md), and [`docs/CHANGELOG.md`](./docs/CHANGELOG.md)).
 
 ## Deploy (GitHub Pages)
 

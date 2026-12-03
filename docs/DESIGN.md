@@ -3,7 +3,7 @@
 For the complete list of shared components, hooks, utilities, and CSS/JS tokens, see [`COMPONENTS.md`](./COMPONENTS.md). For schema invariants and non-goals, see [`DATA_MODEL.md`](./DATA_MODEL.md).
 
 ## 1. Palette Intent & Theme Sources
-- **Reuse pre-existing tokens first:** Always build with the **78** semantic CSS variable pairs in `src/index.css` and `ROADMAP_COLORS` / `DARK_ROADMAP_SVG_COLORS` / `RESOURCE_BADGE_STYLES` in `src/lib/theme.ts` instead of hardcoding `slate-*`, `dark:bg-[#...]`, or one-off hex colors.
+- **Reuse pre-existing tokens first:** Always build with the **78** semantic CSS variable pairs in `src/index.css` and `ROADMAP_COLORS` / `DARK_ROADMAP_SVG_COLORS` / `RESOURCE_BADGE_STYLES` in `src/lib/theme.ts` instead of hardcoding `slate-*`, `dark:bg-[#...]`, or one-off hex colors. Keep inline `style={{}}` restricted strictly to dynamic runtime geometry/CSS variables (pan/zoom transforms, filter opacity, progress widths, popover clamping, image zoom widths, and editor sticky CSS variables).
 - **Sources of truth (inspect code; do not duplicate literals in docs):**
   - Surface/border/text CSS variables, `.dark` overrides, `.roadmap-svg` rules, and `.dark .katex` rules: `src/index.css`
   - Pre-paint `.dark` FOUC guard and body base classes: `index.html`

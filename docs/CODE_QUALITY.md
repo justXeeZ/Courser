@@ -35,7 +35,7 @@ Follow these standards alongside [`DESIGN.md`](./DESIGN.md), [`COMPONENTS.md`](.
 
 ## 4. Copy-Paste Threshold & Dead-Code Policy
 - **Extraction threshold:** Extract a shared component, hook, or `src/lib/` helper whenever non-trivial UI markup, class recipes, or domain logic appears in **>= 2–3 places** (or immediately when sibling entry types—Chapters, Sub-Lessons, Supplements—share behavior).
-- **Dead-code policy:** Remove unused CSS variables (`78` exact `:root`/`.dark` token pairs), unused `ROADMAP_COLORS` / `BRAND` properties, unused exports, and dead branches immediately. Only retain uncalled-at-runtime exports that are actively imported by Vitest suites (documented in [`ISSUES.md`](./ISSUES.md) #7). Never leave commented-out code blocks or orphaned `TODO` comments.
+- **Dead-code policy:** Remove unused CSS variables (`78` exact `:root`/`.dark` token pairs), unused `ROADMAP_COLORS` / `BRAND` properties, unused exports, and dead branches immediately. Only retain uncalled-at-runtime exports that are actively imported by Vitest suites. Never leave commented-out code blocks or orphaned `TODO` comments.
 
 ---
 
@@ -61,5 +61,5 @@ Follow these standards alongside [`DESIGN.md`](./DESIGN.md), [`COMPONENTS.md`](.
 - **Definition of Done:**
   1. Follows [`DESIGN.md`](./DESIGN.md), [`COMPONENTS.md`](./COMPONENTS.md), [`DATA_MODEL.md`](./DATA_MODEL.md), and this document.
   2. All checks pass with zero errors and zero warnings: `npm run typecheck && npm run lint && npm run test && npm run build`.
-  3. Affected docs (`CHANGELOG.md`, `ISSUES.md`, `COMPONENTS.md`, `dataFormatsContent.ts`) are updated per [`CHANGE_PROTOCOL.md`](./CHANGE_PROTOCOL.md).
+  3. Affected docs (`CHANGELOG.md`, `COMPONENTS.md`, `dataFormatsContent.ts`) are updated per [`CHANGE_PROTOCOL.md`](./CHANGE_PROTOCOL.md).
   4. Working tree is clean of `.agents/teamwork/` metadata and any background `npm run dev` servers are stopped.

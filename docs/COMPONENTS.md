@@ -153,9 +153,8 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
 
 ---
 
-## 4. Resolved Audit Extractions & Token Status
+## 4. Shared Token & Primitive Status
 
-All 17 reusability items (`[REUSE-001]`–`[REUSE-017]`) and missing semantic tokens identified in [`AUDIT_REPORT.md`](./AUDIT_REPORT.md) are resolved in `1.5.0`:
-- **UI Primitives:** `Button`, `DangerButton`, `FormField`, `ModalShell`, `ModalLoadingFallback`, `ConfirmDialog` (`variant="external"`), `QuestionHeaderImage`, `ItemStatusIcon` & `ItemStatusBadge`, `RecommendedGroupBox`, `CourseNotFoundView`, `ChecklistSpineCard`, and `ProgressStrip` subcomponents (`ProgressStatsBadges`, `StatusFilterPills`), plus `CourseTreeCanvas` `renderContainerProgressBadge` and `DataFormatsSections` `ResourceBadge` adoption.
-- **Hooks & Helpers:** `isSafeHttpUrl`/`normalizeSafeHttpUrl` in `materialValidation.ts`, `readBlobAsText`/`blobToUint8Array` in `fileRead.ts`, `downloadBlob` in `browserDownload.ts`, `useMeasuredHeight`, hoisted `validateSupplementFields` in `courseValidation.ts`, `isTypingTarget` in `domEvents.ts`, and `useCopyToClipboard`.
-- **Semantic Tokens:** Unused `--surface-warm-hover` & `--border-warm-subtle` removed (`78` active pairs); `--status-info-{bg,border,text}`, `--danger-solid-text`, and `.roadmap-svg` `--svg-*-fill`/`--svg-node-text`/`--svg-skipped-text` variables wired cleanly across Light and Dark modes.
+- **UI Primitives:** `Button`, `DangerButton`, `FormField`, `ModalShell`, `ModalLoadingFallback`, `ConfirmDialog` (`variant="external"`), `QuestionHeaderImage`, `ItemStatusIcon` & `ItemStatusBadge`, `RecommendedGroupBox`, `CourseNotFoundView`, `ChecklistSpineCard`, and `ProgressStrip` subcomponents (`ProgressStatsBadges`, `StatusFilterPills`), plus `CourseTreeCanvas` `renderContainerProgressBadge` and `DataFormatsSections` `ResourceBadge`.
+- **Hooks & Helpers:** `isSafeHttpUrl`/`normalizeSafeHttpUrl` in `materialValidation.ts`, `readBlobAsText`/`blobToUint8Array` in `fileRead.ts`, `downloadBlob` in `browserDownload.ts`, `useMeasuredHeight`, `validateSupplementFields` in `courseValidation.ts`, `isTypingTarget` in `domEvents.ts`, and `useCopyToClipboard`.
+- **Semantic Tokens:** `78` exact `:root` / `.dark` pairs in `src/index.css` (`--status-info-{bg,border,text}`, `--danger-solid-text`, and `.roadmap-svg` `--svg-*-fill`/`--svg-node-text`/`--svg-skipped-text` wired across Light and Dark modes).
