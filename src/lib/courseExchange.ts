@@ -6,7 +6,13 @@ import {
   type RekeyableCourse,
   type RekeyableSpineSupplement,
 } from '@/lib/courseIds';
-import { blobToUint8Array } from '@/lib/fileRead';
+import {
+  buildZipAttachmentPath,
+  createCourseZipBlob,
+  isSafeZipAttachmentPath,
+  openCourseZipArchive,
+  type ZipAttachmentInput,
+} from '@/lib/courseZip';
 import { collectReferencedFileIds, deleteFile, getFile, putFile } from '@/lib/fileStore';
 import {
   MAX_IMPORT_FILE_BYTES,
@@ -22,14 +28,14 @@ import {
 } from '@/types/course';
 
 export const COURSE_EXPORT_FORMAT = 'college-course-tree' as const;
-export const COURSE_EXPORT_VERSION = 1 as const;
+export const COURSE_EXPORT_VERSION = 2 as const;
 
 export interface CourseAttachment {
   id: string;
   name: string;
   mimeType: string;
   sizeBytes: number;
-  dataBase64: string;
+  path: string;
 }
 
 export interface CourseExportEnvelope {
@@ -40,68 +46,72 @@ export interface CourseExportEnvelope {
   attachments?: CourseAttachment[];
 }
 
-const BASE64_CHUNK_SIZE = 0x8000;
+export type CourseExportPackage =
+  | { kind: 'json'; filename: string; blob: Blob; attachmentCount: number }
+  | { kind: 'zip'; filename: string; blob: Blob; attachmentCount: number };
 
-export function uint8ArrayToBase64(bytes: Uint8Array): string {
-  const chunks: string[] = [];
-  for (let i = 0; i < bytes.length; i += BASE64_CHUNK_SIZE) {
-    const slice = bytes.subarray(i, i + BASE64_CHUNK_SIZE);
-    let binary = '';
-    for (let j = 0; j < slice.length; j += 1) {
-      binary += String.fromCharCode(slice[j]);
-    }
-    chunks.push(binary);
-  }
-  return btoa(chunks.join(''));
-}
-
-export function base64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
-  const cleaned = base64.replace(/\s+/g, '');
-  const binary = atob(cleaned);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-export async function buildCourseExport(
+function buildCourseEnvelopeJson(
   course: CourseTree,
-  options: { includeFiles: boolean }
-): Promise<string> {
-  let attachments: CourseAttachment[] | undefined;
-
-  if (options.includeFiles) {
-    const referencedIds = collectReferencedFileIds([course]);
-    const collected: CourseAttachment[] = [];
-
-    for (const fileId of referencedIds) {
-      const record = await getFile(fileId);
-      if (!record) continue;
-      const bytes = await blobToUint8Array(record.blob);
-      collected.push({
-        id: record.id,
-        name: record.name,
-        mimeType: record.mimeType,
-        sizeBytes: record.sizeBytes,
-        dataBase64: uint8ArrayToBase64(bytes),
-      });
-    }
-
-    if (collected.length > 0) {
-      attachments = collected;
-    }
-  }
-
+  attachments?: CourseAttachment[]
+): string {
   const envelope: CourseExportEnvelope = {
     format: COURSE_EXPORT_FORMAT,
     version: COURSE_EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
     course,
-    ...(attachments ? { attachments } : {}),
+    ...(attachments && attachments.length > 0 ? { attachments } : {}),
   };
-
   return JSON.stringify(envelope, null, 2);
+}
+
+export function buildCourseJsonExport(course: CourseTree): string {
+  return buildCourseEnvelopeJson(course);
+}
+
+export async function buildCoursePackageExport(
+  course: CourseTree,
+  options?: { includeFiles?: boolean }
+): Promise<CourseExportPackage> {
+  const includeFiles = options?.includeFiles !== false;
+
+  if (includeFiles) {
+    const referencedIds = collectReferencedFileIds([course]);
+    const attachments: CourseAttachment[] = [];
+    const zipInputs: ZipAttachmentInput[] = [];
+
+    for (const fileId of referencedIds) {
+      const record = await getFile(fileId);
+      if (!record) continue;
+      const path = buildZipAttachmentPath(record.id, record.name);
+      attachments.push({
+        id: record.id,
+        name: record.name,
+        mimeType: record.mimeType,
+        sizeBytes: record.sizeBytes,
+        path,
+      });
+      zipInputs.push({ path, blob: record.blob });
+    }
+
+    if (attachments.length > 0) {
+      const courseJsonText = buildCourseEnvelopeJson(course, attachments);
+      const zipBlob = await createCourseZipBlob(courseJsonText, zipInputs);
+      return {
+        kind: 'zip',
+        filename: `${course.slug}.course.zip`,
+        blob: zipBlob,
+        attachmentCount: attachments.length,
+      };
+    }
+  }
+
+  const courseJsonText = buildCourseJsonExport(course);
+  return {
+    kind: 'json',
+    filename: `${course.slug}.course.json`,
+    blob: new Blob([courseJsonText], { type: 'application/json' }),
+    attachmentCount: 0,
+  };
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -272,39 +282,52 @@ function canRekeyCourseStructure(
   return candidate.chapters.every(canRekeyChapter);
 }
 
-function buildAttachmentMap(
-  rawAttachments: unknown
-): Map<string, CourseAttachment> {
+type AttachmentMapResult =
+  | { ok: true; map: Map<string, CourseAttachment> }
+  | { ok: false; error: string };
+
+function buildAttachmentMap(rawAttachments: unknown): AttachmentMapResult {
   const map = new Map<string, CourseAttachment>();
-  if (!Array.isArray(rawAttachments)) return map;
+  if (!Array.isArray(rawAttachments)) {
+    return { ok: true, map };
+  }
 
   for (const item of rawAttachments) {
     if (!isPlainRecord(item)) continue;
     if (
       typeof item.id === 'string' &&
       item.id.length > 0 &&
-      typeof item.dataBase64 === 'string'
+      typeof item.path === 'string'
     ) {
+      if (!isSafeZipAttachmentPath(item.path)) {
+        return {
+          ok: false,
+          error: `Invalid attachment path "${item.path}": paths must stay inside "files/".`,
+        };
+      }
       map.set(item.id, {
         id: item.id,
         name: typeof item.name === 'string' ? item.name : 'attachment',
         mimeType: typeof item.mimeType === 'string' ? item.mimeType : 'application/octet-stream',
         sizeBytes: typeof item.sizeBytes === 'number' ? item.sizeBytes : 0,
-        dataBase64: item.dataBase64,
+        path: item.path,
       });
     }
   }
 
-  return map;
+  return { ok: true, map };
 }
 
 export type CourseImportResult =
   | { ok: true; course: CourseTree; warnings: string[] }
   | { ok: false; error: string };
 
-export async function parseCourseImport(
+type ReadAttachmentBlobFn = (path: string, mimeType: string) => Promise<Blob | null>;
+
+async function parseCourseEnvelopeAndResolve(
   text: string,
-  existingSlugs: Iterable<string>
+  existingSlugs: Iterable<string>,
+  readAttachmentBlob?: ReadAttachmentBlobFn
 ): Promise<CourseImportResult> {
   if (text.length > MAX_IMPORT_FILE_BYTES) {
     return {
@@ -390,7 +413,11 @@ export async function parseCourseImport(
   }
 
   // Store attachments and remap file IDs; drop missing file resources with warnings
-  const attachmentMap = buildAttachmentMap(rawAttachments);
+  const attachmentMapResult = buildAttachmentMap(rawAttachments);
+  if (!attachmentMapResult.ok) {
+    return { ok: false, error: attachmentMapResult.error };
+  }
+  const attachmentMap = attachmentMapResult.map;
   const storedRefsByOldId = new Map<string, StoredFileRef>();
   const createdFileIds: string[] = [];
 
@@ -414,11 +441,10 @@ export async function parseCourseImport(
       return null;
     }
 
-    let bytes: Uint8Array<ArrayBuffer>;
-    try {
-      bytes = base64ToUint8Array(attachment.dataBase64);
-    } catch {
-      warnings.push(`${contextLabel}: attachment base64 is invalid.`);
+    if (!readAttachmentBlob) {
+      warnings.push(
+        `${contextLabel}: attachment data is missing (import a .course.zip archive to include uploaded files).`
+      );
       return null;
     }
 
@@ -426,9 +452,17 @@ export async function parseCourseImport(
     const mimeType =
       attachment.mimeType.trim() || oldFileRef.mimeType || 'application/octet-stream';
 
+    const blob = await readAttachmentBlob(attachment.path, mimeType);
+    if (!blob) {
+      warnings.push(
+        `${contextLabel}: attachment file "${attachment.path}" is missing from archive.`
+      );
+      return null;
+    }
+
     const validation = validateMaterialFile({
       name,
-      size: bytes.byteLength,
+      size: blob.size,
       type: mimeType,
     });
     if (!validation.ok) {
@@ -442,7 +476,6 @@ export async function parseCourseImport(
     }
 
     const newFileId = deriveFileId(course.code);
-    const blob = new Blob([bytes], { type: mimeType });
 
     await putFile(newFileId, blob, name, mimeType);
     createdFileIds.push(newFileId);
@@ -451,7 +484,7 @@ export async function parseCourseImport(
       id: newFileId,
       name,
       mimeType,
-      sizeBytes: bytes.byteLength,
+      sizeBytes: blob.size,
     };
     storedRefsByOldId.set(oldFileRef.id, newFileRef);
 
@@ -609,5 +642,32 @@ export async function parseCourseImport(
         ? err.message
         : 'Unable to store imported attachments in browser storage.';
     return { ok: false, error: message };
+  }
+}
+
+export async function parseCourseImport(
+  text: string,
+  existingSlugs: Iterable<string>
+): Promise<CourseImportResult> {
+  return parseCourseEnvelopeAndResolve(text, existingSlugs, undefined);
+}
+
+export async function parseCourseZipImport(
+  zipBlob: Blob,
+  existingSlugs: Iterable<string>
+): Promise<CourseImportResult> {
+  const opened = await openCourseZipArchive(zipBlob, MAX_IMPORT_FILE_BYTES);
+  if (!opened.ok) {
+    return { ok: false, error: opened.error };
+  }
+
+  try {
+    return await parseCourseEnvelopeAndResolve(
+      opened.archive.courseJsonText,
+      existingSlugs,
+      opened.archive.readAttachmentBlob
+    );
+  } finally {
+    await opened.archive.close();
   }
 }

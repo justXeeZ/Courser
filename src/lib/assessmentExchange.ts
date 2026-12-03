@@ -1,9 +1,4 @@
 import { deriveFileId } from '@/lib/courseIds';
-import {
-  base64ToUint8Array,
-  uint8ArrayToBase64,
-  type CourseAttachment,
-} from '@/lib/courseExchange';
 import { blobToUint8Array } from '@/lib/fileRead';
 import { deleteFile, getFile, putFile } from '@/lib/fileStore';
 import {
@@ -21,7 +16,38 @@ import {
 export const ASSESSMENT_EXPORT_FORMAT = 'college-assessment' as const;
 export const ASSESSMENT_EXPORT_VERSION = 1 as const;
 
-export type AssessmentAttachment = CourseAttachment;
+export interface AssessmentAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  dataBase64: string;
+}
+
+const BASE64_CHUNK_SIZE = 0x8000;
+
+export function uint8ArrayToBase64(bytes: Uint8Array): string {
+  const chunks: string[] = [];
+  for (let i = 0; i < bytes.length; i += BASE64_CHUNK_SIZE) {
+    const slice = bytes.subarray(i, i + BASE64_CHUNK_SIZE);
+    let binary = '';
+    for (let j = 0; j < slice.length; j += 1) {
+      binary += String.fromCharCode(slice[j]);
+    }
+    chunks.push(binary);
+  }
+  return btoa(chunks.join(''));
+}
+
+export function base64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
+  const cleaned = base64.replace(/\s+/g, '');
+  const binary = atob(cleaned);
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
 
 export interface AssessmentExportEnvelope {
   format: typeof ASSESSMENT_EXPORT_FORMAT;

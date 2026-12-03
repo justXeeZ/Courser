@@ -45,7 +45,7 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
 | `RecommendedPrerequisites` | `src/components/RecommendedPrerequisites.tsx` | Prerequisite navigation chips styled with the target item's accent tint (`--tag-*-bg/45` + `--tag-*-border`), `ChX` / `ChX · LY` tags, and status icon. |
 | `StatusSegmentedControl` | `src/components/StatusSegmentedControl.tsx` | Segmented toggle for `learning` / `done` / `skipped` (+ optional `Reset`). Use `itemRole="menuitem"` in popovers, `"button"` in drawers. |
 | `QuickStatusPill` | `src/components/QuickStatusPill.tsx` | Floating status popover anchored to right-clicked / `M` / `Shift+F10` / hovered SVG nodes. |
-| `ExportCourseDialog` | `src/components/ExportCourseDialog.tsx` | `.course.json` export modal (`ModalShell`, `downloadBlob`) with base64 attachment toggle and size summary. |
+| `ExportCourseDialog` | `src/components/ExportCourseDialog.tsx` | `.course.zip` / `.course.json` export modal (`ModalShell`, `downloadBlob`) with uploaded-file bundling toggle and size summary. |
 
 ### Materials, Math, Viewer & Assessments
 | Component | Path | Purpose & Usage Notes |
@@ -89,7 +89,7 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
 | `PrerequisitePicker` | `src/components/editor/PrerequisitePicker.tsx` | Collapsible grouped same-course prerequisite selector. |
 | `ReorderButtons` | `src/components/editor/ReorderButtons.tsx` | Up/Down square icon button pair (`44×44px` mobile hit target) used across `EditorCardHeader`, `CustomFieldsEditor`, `MaterialRow`, and `QuestionListSidebar`. |
 | `ResourceKindSelect` | `src/components/editor/ResourceKindSelect.tsx` | Tag-colored `<select>` for `ResourceKind` using `RESOURCE_BADGE_STYLES`. |
-| `ImportCourseDialog` | `src/components/editor/ImportCourseDialog.tsx` | Lazy-loaded `.course.json` file upload / JSON paste modal (`ModalShell`, 50 MB pre-read guard) on `/editor/new`. |
+| `ImportCourseDialog` | `src/components/editor/ImportCourseDialog.tsx` | Lazy-loaded `.course.zip` / `.course.json` file upload (unified `Loaded:` + `Clear` bar) or JSON paste modal (`ModalShell`, 50 MB JSON guard) on `/editor/new`. |
 | `DataFormatsShared` | `src/components/formats/DataFormatsShared.tsx` | `CopyJsonButton` (`useCopyToClipboard`) and `SchemaTable` (`FieldRow[]`) for `DataFormatsPage`. |
 | `DataFormatsSections` | `src/components/formats/DataFormatsSections.tsx` | `OverviewSection`, `CourseJsonSection` (using `ResourceBadge`), `AssessmentJsonSection`, `ProgressBackupSection`, `ExamplesSection`, and `LlmPromptsSection`. |
 
@@ -130,6 +130,7 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
   - `viewerFileClassifier.ts`: File category classification (`classifyStoredFile`) and preview caps (`MAX_TEXT_PREVIEW_BYTES`, `MAX_TEXT_PREVIEW_LINES`).
   - `assessmentBuilderUtils.ts`: Draft creation/normalization, question CRUD helpers, Zod issue formatting, header image upload, and JSON export/import helpers.
   - `assessmentGrading.ts`: Pure `isQuestionAnswered`, `gradeQuestion`, `gradeAssessment`, `shuffleArray`, and formatting helpers.
+  - `courseZip.ts`: Streaming `.course.zip` archive builder & reader backed by lazy `@zip.js/zip.js` (`createCourseZipBlob`, `openCourseZipArchive`, `buildZipAttachmentPath`, `isSafeZipAttachmentPath`, `isSafeArchiveEntryPath`, `getZipCompressionLevel`).
   - `courseExchange.ts`, `assessmentExchange.ts`, `dateValidation.ts`, `dialogStack.ts`, `theme.ts`, `storage/localRepositories.ts`, `storage/types.ts`, `data/dataFormatsContent.ts`.
 
 ---

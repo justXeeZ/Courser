@@ -4,12 +4,12 @@ import { BRAND } from '@/config/brand';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ModalShell } from '@/components/ModalShell';
 import { Button } from '@/components/ui/Button';
-import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
+import { buttonClass, TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
 import { FormField } from '@/components/ui/FormField';
 import { fieldInputClass } from '@/components/ui/formFieldStyles';
 import { downloadBlob } from '@/lib/browserDownload';
 import { readBlobAsText } from '@/lib/fileRead';
-import { MAX_IMPORT_FILE_BYTES } from '@/lib/materialValidation';
+import { formatBytes, MAX_IMPORT_FILE_BYTES } from '@/lib/materialValidation';
 import { useProgress } from '@/store/useProgressStore';
 
 interface ProgressBackupDialogProps {
@@ -32,34 +32,37 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
 
   const [scope, setScope] = useState<'course' | 'all'>(course ? 'course' : 'all');
   const [importText, setImportText] = useState('');
+  const [loadedFile, setLoadedFile] = useState<{ name: string; size: number } | null>(null);
   const [importNotice, setImportNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const prevOpenRef = useRef(open);
   const titleId = useId();
 
   const courseSlug = course?.slug;
 
   useEffect(() => {
-    if (open) {
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (open !== wasOpen) {
       setScope(courseSlug ? 'course' : 'all');
       setImportNotice(null);
+      setLoadedFile(null);
+      setImportText('');
     }
   }, [open, courseSlug]);
 
   const isCourseScope = Boolean(course && scope === 'course');
+  const exportFilename =
+    isCourseScope && course ? `${course.slug}-progress.json` : BRAND.progressBackupFilename;
 
   const handleDownload = () => {
     const json = isCourseScope && course ? exportCourseProgressJson(course.slug) : exportProgressJson();
-    const filename =
-      isCourseScope && course ? `${course.slug}-progress.json` : BRAND.progressBackupFilename;
     const blob = new Blob([json], { type: 'application/json' });
-    downloadBlob(blob, filename);
+    downloadBlob(blob, exportFilename);
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+  const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_IMPORT_FILE_BYTES) {
       setImportNotice({
@@ -71,6 +74,7 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
     try {
       const text = await readBlobAsText(file);
       setImportText(text);
+      setLoadedFile({ name: file.name, size: file.size });
       setImportNotice(null);
     } catch {
       setImportNotice({ ok: false, text: 'Could not read the selected file.' });
@@ -78,7 +82,7 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
   };
 
   const handleImportSubmit = () => {
-    if (!importText.trim()) return;
+    if (!loadedFile && !importText.trim()) return;
     setConfirmRestoreOpen(true);
   };
 
@@ -98,6 +102,7 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
             : 'Progress restored for all courses.',
       });
       setImportText('');
+      setLoadedFile(null);
     } else {
       setImportNotice({ ok: false, text: result.error });
     }
@@ -167,10 +172,17 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
           </div>
         )}
 
-        <p className="mb-4 text-xs text-[var(--text-secondary)]">
+        <p className="mb-3 text-xs text-[var(--text-secondary)]">
           {isCourseScope && course
             ? `Export or restore progress, bookmark, and assessment scores for ${course.code} only.`
-            : 'Your progress is saved locally in this browser. Export a JSON backup to transfer across devices or keep a semester copy.'}
+            : 'Your progress is saved locally in this browser. Export a portable file to transfer across devices or keep a semester copy.'}
+        </p>
+
+        <p className="mb-3 text-xs text-[var(--text-secondary)]">
+          <code className="rounded bg-[var(--surface-inset)] px-1.5 py-0.5 font-mono text-[var(--text-primary)]">
+            {exportFilename}
+          </code>{' '}
+          will be exported
         </p>
 
         <Button
@@ -180,58 +192,91 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
           className="mb-4 w-full gap-2 py-2"
         >
           <Download className="h-4 w-4" />
-          {isCourseScope && course
-            ? `Download ${course.code} Progress JSON`
-            : 'Download Progress JSON'}
+          {isCourseScope && course ? `Download ${course.code} Progress` : 'Download Progress'}
         </Button>
 
-        <div className="border-t border-[var(--border-subtle)] pt-3">
-          <FormField
-            label="Restore from JSON"
-            htmlFor="import-progress-json"
-            labelClassName="text-xs text-[var(--text-secondary)]"
-            headerRight={
-              <>
+        <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
+          <div className="dashed-box flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--surface-inset)] px-3 py-2.5">
+            <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <FileUp
+                className={`h-4 w-4 shrink-0 ${
+                  loadedFile ? 'text-[var(--accent-purple)]' : 'text-[var(--text-muted)]'
+                }`}
+              />
+              {loadedFile ? (
+                <span className="truncate">
+                  Loaded: {loadedFile.name}{' '}
+                  <span className="text-[var(--text-muted)]">
+                    ({formatBytes(loadedFile.size)})
+                  </span>
+                </span>
+              ) : (
+                <span>Choose a .json backup file</span>
+              )}
+            </div>
+            {loadedFile ? (
+              <Button
+                variant="secondary"
+                size="xs"
+                onClick={() => {
+                  setLoadedFile(null);
+                  setImportText('');
+                  setImportNotice(null);
+                }}
+              >
+                Clear
+              </Button>
+            ) : (
+              <label
+                className={buttonClass({
+                  variant: 'secondary',
+                  size: 'xs',
+                  className:
+                    'cursor-pointer gap-1 rounded px-2.5 text-[var(--text-primary)] focus-within:ring-2 focus-within:ring-[var(--border-focus)] focus-within:ring-offset-2',
+                })}
+              >
+                <span>Browse File</span>
                 <input
-                  ref={fileInputRef}
                   type="file"
                   accept=".json,application/json"
-                  onChange={(e) => void handleFileChange(e)}
-                  className="hidden"
                   aria-label="Upload progress JSON file"
+                  className="sr-only"
+                  onChange={(e) => {
+                    void handleFileChange(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
                 />
-                <Button
-                  variant="secondary"
-                  size="xs"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="gap-1 bg-[var(--surface-2)] text-[var(--text-primary)]"
-                >
-                  <FileUp className="h-3.5 w-3.5" />
-                  Upload .json
-                </Button>
-              </>
-            }
-          >
-            <textarea
-              id="import-progress-json"
-              rows={4}
-              value={importText}
-              onChange={(e) => {
-                setImportText(e.target.value);
-                setImportNotice(null);
-              }}
-              placeholder='Paste exported JSON here or upload a .json file (e.g. {"version":1,...})'
-              className={fieldInputClass({
-                size: 'xs',
-                className: 'mb-2 rounded-md py-2 font-mono',
-              })}
-            />
-          </FormField>
+              </label>
+            )}
+          </div>
+
+          {!loadedFile && (
+            <FormField
+              label="Restore from JSON"
+              htmlFor="import-progress-json"
+              labelClassName="text-xs text-[var(--text-secondary)]"
+            >
+              <textarea
+                id="import-progress-json"
+                rows={4}
+                value={importText}
+                onChange={(e) => {
+                  setImportText(e.target.value);
+                  setImportNotice(null);
+                }}
+                placeholder='Paste exported JSON here (e.g. {"version":1,...})'
+                className={fieldInputClass({
+                  size: 'xs',
+                  className: 'rounded-md py-2 font-mono',
+                })}
+              />
+            </FormField>
+          )}
 
           {importNotice && (
             <div
               role={importNotice.ok ? 'status' : 'alert'}
-              className={`mb-2 flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs ${
+              className={`flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs ${
                 importNotice.ok
                   ? 'border-[var(--status-done-border)] bg-[var(--status-done-bg)] text-[var(--status-done-text)]'
                   : 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]'
@@ -250,7 +295,7 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
             variant="solid"
             size="md"
             onClick={handleImportSubmit}
-            disabled={!importText.trim()}
+            disabled={!loadedFile && !importText.trim()}
             className="w-full gap-2 py-2 font-semibold disabled:opacity-40!"
           >
             <Upload className="h-4 w-4" />

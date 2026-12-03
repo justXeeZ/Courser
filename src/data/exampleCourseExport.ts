@@ -2,7 +2,7 @@ import type { CourseExportEnvelope } from '@/lib/courseExchange';
 
 export const EXAMPLE_COURSE_EXPORT: CourseExportEnvelope = {
   format: 'college-course-tree',
-  version: 1,
+  version: 2,
   exportedAt: '2026-11-21T00:00:00.000Z',
   course: {
     slug: 'stat101-probability-statistics',

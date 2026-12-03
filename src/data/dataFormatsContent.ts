@@ -97,7 +97,7 @@ export const LLM_AUTHORING_PROMPT = `Design a college course roadmap and output 
 1. Envelope structure:
 {
   "format": "college-course-tree",
-  "version": 1,
+  "version": 2,
   "exportedAt": "2026-11-21T00:00:00.000Z",
   "course": { ... }
 }
@@ -241,9 +241,9 @@ export const COURSE_ENVELOPE_ROWS: readonly FieldRow[] = [
   },
   {
     field: 'version',
-    type: '1',
+    type: '2',
     required: 'Required (envelope)',
-    details: 'Schema version integer (currently 1).',
+    details: 'Schema version integer (currently 2).',
   },
   {
     field: 'exportedAt',
@@ -262,7 +262,7 @@ export const COURSE_ENVELOPE_ROWS: readonly FieldRow[] = [
     type: 'Attachment[]',
     required: 'Optional',
     details:
-      'Included when "Include uploaded files" is enabled. Each entry has { id, name, mimeType, sizeBytes, dataBase64 } matching resource.file.id or question.header.imageFile.id.',
+      'Included inside course.json when exporting a .course.zip with uploaded files. Each entry has { id, name, mimeType, sizeBytes, path } where path points to "files/<fileId>-<filename>" inside the ZIP archive.',
   },
 ];
 
@@ -605,9 +605,9 @@ export const ASSESSMENT_ENVELOPE_ROWS: readonly FieldRow[] = [
   },
   {
     field: 'version',
-    type: '1',
+    type: '2',
     required: 'Required (envelope)',
-    details: 'Schema version integer (currently 1).',
+    details: 'Schema version integer (currently 2).',
   },
   {
     field: 'exportedAt',

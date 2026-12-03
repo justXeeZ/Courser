@@ -37,12 +37,15 @@ describe('ProgressBackupDialog', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/50 MB/i);
   });
 
-  it('reads valid progress JSON file <= 50 MB and restores progress upon confirmation', async () => {
+  it('reads valid progress JSON file <= 50 MB, hides textarea with Loaded/Clear UI, and restores progress upon confirmation', async () => {
     render(
       <ProgressProvider>
         <ProgressBackupDialog open={true} onClose={vi.fn()} />
       </ProgressProvider>
     );
+
+    expect(screen.getByText('college-course-progress.json')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Restore Progress$/i })).toBeDisabled();
 
     const validBackup = JSON.stringify({
       version: 1,
@@ -65,9 +68,26 @@ describe('ProgressBackupDialog', () => {
     fireEvent.change(fileInput, { target: { files: [validFile] } });
 
     await waitFor(() => {
-      expect((screen.getByLabelText('Restore from JSON') as HTMLTextAreaElement).value).toBe(
-        validBackup
-      );
+      expect(screen.getByText(/Loaded:\s*progress-backup\.json/)).toBeInTheDocument();
+    });
+    expect(screen.queryByLabelText('Restore from JSON')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Browse File/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Clear$/i })).toBeInTheDocument();
+    expect(document.querySelector('.text-\\[var\\(--accent-purple\\)\\]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /^Restore Progress$/i })).toBeEnabled();
+
+    // Clear restores Browse File and textarea, and disables Restore Progress again
+    fireEvent.click(screen.getByRole('button', { name: /^Clear$/i }));
+    expect(screen.getByLabelText('Restore from JSON')).toBeInTheDocument();
+    expect(screen.getByText(/Browse File/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Restore Progress$/i })).toBeDisabled();
+
+    // Re-upload and restore
+    fireEvent.change(screen.getByLabelText('Upload progress JSON file'), {
+      target: { files: [validFile] },
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/Loaded:\s*progress-backup\.json/)).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole('button', { name: /^Restore Progress$/i }));

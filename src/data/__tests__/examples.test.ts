@@ -21,7 +21,7 @@ import { DataFormatsPage } from '@/pages/DataFormatsPage';
 describe('EXAMPLE_COURSE_EXPORT', () => {
   it('uses the .course.json envelope with no attachments and passes CourseTreeSchema', () => {
     expect(EXAMPLE_COURSE_EXPORT.format).toBe('college-course-tree');
-    expect(EXAMPLE_COURSE_EXPORT.version).toBe(1);
+    expect(EXAMPLE_COURSE_EXPORT.version).toBe(2);
     expect(EXAMPLE_COURSE_EXPORT.exportedAt).toBe('2026-11-21T00:00:00.000Z');
     expect(EXAMPLE_COURSE_EXPORT.attachments).toBeUndefined();
 
@@ -159,7 +159,9 @@ describe('DataFormatsPage', () => {
     );
 
     expect(screen.getByRole('heading', { name: /1\. Overview/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /2\. Course JSON Format/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /2\. Course Package & JSON Format/i })
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: /3\. Interactive Exams & Assignments JSON/i })
     ).toBeInTheDocument();

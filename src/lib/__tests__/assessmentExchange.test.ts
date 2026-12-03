@@ -4,8 +4,8 @@ import {
   ASSESSMENT_EXPORT_VERSION,
   buildAssessmentExport,
   parseAssessmentImport,
+  uint8ArrayToBase64,
 } from '@/lib/assessmentExchange';
-import { uint8ArrayToBase64 } from '@/lib/courseExchange';
 import { deleteFile, getFile, listFileIds, putFile } from '@/lib/fileStore';
 import { MAX_IMPORT_FILE_BYTES } from '@/lib/materialValidation';
 import type { AssessmentData } from '@/types/course';

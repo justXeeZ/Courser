@@ -4,7 +4,7 @@ import { ModalShell } from '@/components/ModalShell';
 import { Button } from '@/components/ui/Button';
 import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
 import { downloadBlob } from '@/lib/browserDownload';
-import { buildCourseExport } from '@/lib/courseExchange';
+import { buildCoursePackageExport } from '@/lib/courseExchange';
 import { collectReferencedFileIds, getFile } from '@/lib/fileStore';
 import { formatBytes } from '@/lib/materialValidation';
 import type { CourseTree } from '@/types/course';
@@ -61,13 +61,15 @@ export function ExportCourseDialog({ open, course, onClose }: ExportCourseDialog
     };
   }, [open, course]);
 
+  const willExportZip = includeFiles && (fileSummary?.count ?? 0) > 0;
+  const exportFilename = `${course.slug}.${willExportZip ? 'course.zip' : 'course.json'}`;
+
   const handleExport = async () => {
     setExporting(true);
     setError(null);
     try {
-      const json = await buildCourseExport(course, { includeFiles });
-      const blob = new Blob([json], { type: 'application/json' });
-      downloadBlob(blob, `${course.slug}.course.json`);
+      const pkg = await buildCoursePackageExport(course, { includeFiles });
+      downloadBlob(pkg.blob, pkg.filename);
       onClose();
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to export course.';
@@ -104,37 +106,41 @@ export function ExportCourseDialog({ open, course, onClose }: ExportCourseDialog
         </button>
       </div>
 
-      <p className="mb-4 text-xs text-[var(--text-secondary)]">
+      <p className="mb-3 text-xs text-[var(--text-secondary)]">
         Download <span className="font-semibold">{course.code}: {course.title}</span> as a
-        portable <code className="font-mono">.course.json</code> file that can be shared or
-        re-imported from the New Course page.
+        portable file that can be shared or re-imported from the New Course page.
       </p>
 
       <label
         htmlFor="export-include-files"
-        className="mb-4 flex cursor-pointer items-start gap-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface-inset)] p-3"
+        className="mb-4 flex cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs"
       >
-        <input
-          id="export-include-files"
-          type="checkbox"
-          aria-label="Include uploaded files"
-          checked={includeFiles}
-          onChange={(e) => setIncludeFiles(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-purple)]"
-        />
-        <div className="text-xs">
-          <div className="font-medium text-[var(--text-primary)]">
-            Include uploaded files
-          </div>
-          <div className="mt-0.5 text-[var(--text-muted)]">
-            {fileSummary === null
-              ? 'Calculating attached file size...'
-              : fileSummary.count === 0
-                ? 'No uploaded file attachments in this course (URL links only).'
-                : `Embed ${fileSummary.count} uploaded file${fileSummary.count === 1 ? '' : 's'} (${formatBytes(fileSummary.totalBytes)}) as base64. Uncheck for a lightweight export.`}
-          </div>
-        </div>
+        <span className="inline-flex items-center gap-2 font-medium text-[var(--text-primary)]">
+          <input
+            id="export-include-files"
+            type="checkbox"
+            aria-label="Include uploaded files"
+            checked={includeFiles}
+            onChange={(e) => setIncludeFiles(e.target.checked)}
+            className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-purple)]"
+          />
+          <span>Include uploaded files</span>
+        </span>
+        <span className="text-[var(--text-muted)]">
+          {fileSummary === null
+            ? 'Calculating size...'
+            : fileSummary.count === 0
+              ? '0 uploaded files'
+              : `${fileSummary.count} uploaded file${fileSummary.count === 1 ? '' : 's'} (${formatBytes(fileSummary.totalBytes)})`}
+        </span>
       </label>
+
+      <p className="mb-4 text-xs text-[var(--text-secondary)]">
+        <code className="rounded bg-[var(--surface-inset)] px-1.5 py-0.5 font-mono text-[var(--text-primary)]">
+          {exportFilename}
+        </code>{' '}
+        will be exported
+      </p>
 
       {error && (
         <div
@@ -157,7 +163,7 @@ export function ExportCourseDialog({ open, course, onClose }: ExportCourseDialog
           onClick={() => void handleExport()}
         >
           <Download className="h-4 w-4" />
-          {exporting ? 'Exporting...' : `Export ${course.slug}.course.json`}
+          {exporting ? 'Exporting...' : 'Export Course'}
         </Button>
       </div>
     </ModalShell>

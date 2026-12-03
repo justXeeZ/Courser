@@ -10,27 +10,11 @@ import {
   withIsolatedTabSession,
   type BrowserMocksHandle,
 } from './helpers/appHarness';
+import { buildZipAttachmentPath, createCourseZipBlob } from '@/lib/courseZip';
 import {
   buildValidCourseExportPayload,
   buildValidProgressBackupPayload,
 } from './helpers/fixtures';
-
-function encodeAsciiBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
-
-function encodeBytesBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
 
 async function completeDemo201Exam(scope: HTMLElement): Promise<void> {
   const startBtn = await within(scope).findByRole(
@@ -361,16 +345,30 @@ describe('Tier 3: Cross-Feature Pairwise Combinations', () => {
           name: 'lecture-01.pdf',
           mimeType: 'application/pdf',
           sizeBytes: pdfContent.length,
-          dataBase64: encodeAsciiBase64(pdfContent),
+          path: buildZipAttachmentPath(pdfId, 'lecture-01.pdf'),
         },
         {
           id: imgId,
           name: 'diagram.png',
           mimeType: 'image/png',
           sizeBytes: pngBytes.byteLength,
-          dataBase64: encodeBytesBase64(pngBytes),
+          path: buildZipAttachmentPath(imgId, 'diagram.png'),
         },
       ],
+    });
+
+    const zipBlob = await createCourseZipBlob(JSON.stringify(payload), [
+      {
+        path: buildZipAttachmentPath(pdfId, 'lecture-01.pdf'),
+        blob: new Blob([pdfContent], { type: 'application/pdf' }),
+      },
+      {
+        path: buildZipAttachmentPath(imgId, 'diagram.png'),
+        blob: new Blob([new Uint8Array(pngBytes)], { type: 'image/png' }),
+      },
+    ]);
+    const zipFile = new File([zipBlob], 'e2e401-imported-assets.course.zip', {
+      type: 'application/zip',
     });
 
     renderApp('/editor/new');
@@ -382,10 +380,19 @@ describe('Tier 3: Cross-Feature Pairwise Combinations', () => {
     );
     fireEvent.click(importOpenBtn);
 
-    const textarea = await screen.findByLabelText('Course JSON');
-    fireEvent.change(textarea, { target: { value: JSON.stringify(payload) } });
-
-    const dialog = screen.getByRole('dialog', { name: 'Import Course' });
+    const dialog = await screen.findByRole(
+      'dialog',
+      { name: 'Import Course' },
+      { timeout: 5000 }
+    );
+    fireEvent.change(within(dialog).getByLabelText('Upload course file'), {
+      target: { files: [zipFile] },
+    });
+    await waitFor(() => {
+      expect(
+        within(dialog).getByText(/Loaded:\s*e2e401-imported-assets\.course\.zip/)
+      ).toBeInTheDocument();
+    });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import Course' }));
 
     await screen.findByText('Imported — review and click Save');
@@ -897,10 +904,11 @@ describe('Tier 3: Cross-Feature Pairwise Combinations', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export Course' }));
     const exportDialog = await screen.findByRole('dialog', { name: /Export Course/i });
     const blobsBefore = mocks.createdBlobs.length;
+    expect(
+      within(exportDialog).getByText('demo201-feature-showcase.course.json')
+    ).toBeInTheDocument();
     fireEvent.click(
-      within(exportDialog).getByRole('button', {
-        name: /Export demo201-feature-showcase\.course\.json/i,
-      })
+      within(exportDialog).getByRole('button', { name: 'Export Course' })
     );
 
     await waitFor(() => {
@@ -978,8 +986,11 @@ describe('Tier 3: Cross-Feature Pairwise Combinations', () => {
       name: /Backup & Restore Progress/i,
     });
     const blobsBeforeProgress = mocks.createdBlobs.length;
+    expect(
+      within(backupDialog).getByText('demo201-feature-showcase-2-progress.json')
+    ).toBeInTheDocument();
     fireEvent.click(
-      within(backupDialog).getByRole('button', { name: /Download DEMO201 Progress JSON/i })
+      within(backupDialog).getByRole('button', { name: /^Download DEMO201 Progress$/i })
     );
 
     await waitFor(() => {

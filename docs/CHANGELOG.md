@@ -9,6 +9,19 @@ Version headings use `[MAJOR.MINOR.PATCH]` (with an optional `.a-z` suffix) clas
 - **`PATCH`**: Localized bug fixes, small UI polish, or targeted hardening without new features or breaking changes.
 - **`.a-z` suffix**: Follow-up documentation, audit, or metadata entries under the same release without changing app behavior.
 
+## [2.0.0]
+
+### Added
+- **Streaming `.course.zip` Course Archives (`src/lib/courseZip.ts`)**: Added lazy-loaded `@zip.js/zip.js` streaming ZIP creation and extraction (`createCourseZipBlob`, `openCourseZipArchive`), storing `course.json` at the archive root (`DEFLATE`) and uploaded file blobs under `files/<fileId>-<sanitizedFilename>` (`STORE` for already-compressed media/archives, `DEFLATE` for text/JSON) without base64 bloat or browser heap spikes on large videos.
+
+### Changed
+- **Course Export Envelope v2 (`COURSE_EXPORT_VERSION = 2`)**: Replaced `dataBase64` attachments in `CourseAttachment` with `path` (`"files/..."`), split base64 helpers for `.assessment.json` (`version: 1`) into `src/lib/assessmentExchange.ts`, and updated `buildCoursePackageExport` to emit `<slug>.course.zip` when uploaded files are included or `<slug>.course.json` (with no `attachments`) when no files exist or *"Include uploaded files"* is unchecked. Legacy v1 `.course.json` files with base64 attachments are no longer supported.
+- **Export, Import & Progress Backup Dialogs (`ExportCourseDialog`, `ImportCourseDialog`, `ProgressBackupDialog`)**: Updated `ExportCourseDialog` and `ProgressBackupDialog` to display `` `<filename>` will be exported `` inline in the modal body (with an inline *"Include uploaded files"* + size summary row in `ExportCourseDialog` and simplified action buttons); updated `ImportCourseDialog` and `ProgressBackupDialog` to unify `.course.zip` / `.json` file uploads into a single `Loaded: <filename> (<size>)` bar with a purple icon, a `Clear` button replacing `Browse File`, and the JSON textarea hidden whenever a file is loaded.
+- **Docs & Data Formats Page**: Updated `/docs/data-formats` (`dataFormatsContent.ts`, `DataFormatsSections.tsx`, `exampleCourseExport.ts`) and repository docs (`DATA_MODEL.md`, `COMPONENTS.md`, `CODE_QUALITY.md`) for v2 `.course.zip` / `.course.json`.
+
+### Security
+- **`.course.zip` Archive Hardening**: Added global zip-slip rejection (`isSafeArchiveEntryPath`, `isSafeZipAttachmentPath`), pre-read (`entry.uncompressedSize`) and post-read 50 MB `MAX_IMPORT_FILE_BYTES` zip-bomb guards on `course.json`, `validateMaterialFile` / `isAllowedRasterImage` checks on extracted attachment `Blob`s, and full IndexedDB rollback on storage failure.
+
 ## [1.5.0.a]
 
 ### Changed

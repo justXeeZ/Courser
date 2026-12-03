@@ -10,6 +10,7 @@ import {
   saveProgressState,
 } from '@/store/useProgressStore';
 import { ASSESSMENT_EXPORT_FORMAT } from '@/lib/assessmentExchange';
+import { createCourseZipBlob } from '@/lib/courseZip';
 import {
   EDITOR_LEASE_STORAGE_KEY,
   EDITOR_TAB_ID_SESSION_KEY,
@@ -1660,7 +1661,7 @@ describe('CourseEditorPage & editor components', () => {
       { name: /Import Course/i },
       { timeout: 5000 }
     );
-    const courseFileInput = within(importDialog).getByLabelText('Upload course JSON file');
+    const courseFileInput = within(importDialog).getByLabelText('Upload course file');
 
     const oversizedCourseFile = new File(['{}'], 'huge.course.json', { type: 'application/json' });
     Object.defineProperty(oversizedCourseFile, 'size', { value: MAX_IMPORT_FILE_BYTES + 1 });
@@ -1842,14 +1843,17 @@ describe('CourseEditorPage & editor components', () => {
       type: 'application/json',
     });
     Object.defineProperty(fileWithoutTextMethod, 'text', { value: undefined });
-    fireEvent.change(within(importDialog).getByLabelText('Upload course JSON file'), {
+    fireEvent.change(within(importDialog).getByLabelText('Upload course file'), {
       target: { files: [fileWithoutTextMethod] },
     });
     await waitFor(() => {
-      expect(
-        (within(importDialog).getByLabelText(/^Course JSON$/i) as HTMLTextAreaElement).value
-      ).toContain('STAT101');
+      expect(within(importDialog).getByText(/Loaded:\s*fallback\.course\.json/)).toBeInTheDocument();
     });
+    expect(within(importDialog).queryByLabelText(/^Course JSON$/i)).not.toBeInTheDocument();
+    expect(within(importDialog).getByRole('button', { name: /^Clear$/i })).toBeInTheDocument();
+    expect(within(importDialog).queryByText(/Browse File/i)).not.toBeInTheDocument();
+    fireEvent.click(within(importDialog).getByRole('button', { name: /^Clear$/i }));
+    expect(within(importDialog).getByLabelText(/^Course JSON$/i)).toBeInTheDocument();
     fireEvent.click(closeBtn);
 
     // [DES-011] MaterialsEditor Auto-suggested kind keeps Sparkles and uses --status-info-* tokens
@@ -2418,5 +2422,111 @@ describe('CourseEditorPage & editor components', () => {
       browserView?.unmount();
       window.history.replaceState(null, '', originalUrl);
     }
+  });
+
+  it('stages .course.zip archives in ImportCourseDialog, skips 50 MB JSON guard on ZIP selection, clears back to textarea, and imports files', async () => {
+    renderEditor('/editor/new');
+
+    fireEvent.click(screen.getByRole('button', { name: /Import Course/i }));
+    const importDialog = await screen.findByRole(
+      'dialog',
+      { name: /Import Course/i },
+      { timeout: 5000 }
+    );
+    const importSubmitBtn = within(importDialog).getByRole('button', { name: 'Import Course' });
+    expect(importSubmitBtn).toBeDisabled();
+    const fileInput = within(importDialog).getByLabelText('Upload course file');
+
+    // 1. A > 50 MB .course.zip is allowed to stage (not blocked by the 50 MB JSON guard),
+    // hides the textarea, shows Loaded: <name> (<size>) with purple icon, and replaces Browse File with Clear
+    const largeZipFile = new File(['PK'], 'big-video-course.course.zip', {
+      type: 'application/zip',
+    });
+    Object.defineProperty(largeZipFile, 'size', { value: MAX_IMPORT_FILE_BYTES + 1024 });
+    fireEvent.change(fileInput, { target: { files: [largeZipFile] } });
+
+    await waitFor(() => {
+      expect(within(importDialog).getByText(/Loaded:\s*big-video-course\.course\.zip/)).toBeInTheDocument();
+    });
+    expect(within(importDialog).getByText(/\(50 MB\)/)).toBeInTheDocument();
+    expect(within(importDialog).queryByLabelText(/^Course JSON$/i)).not.toBeInTheDocument();
+    expect(within(importDialog).queryByText(/Browse File/i)).not.toBeInTheDocument();
+    expect(within(importDialog).getByRole('button', { name: /^Clear$/i })).toBeInTheDocument();
+    expect(importDialog.querySelector('.text-\\[var\\(--accent-purple\\)\\]')).not.toBeNull();
+    expect(importSubmitBtn).toBeEnabled();
+    expect(within(importDialog).queryByRole('alert')).not.toBeInTheDocument();
+
+    // 2. Clicking Clear restores Browse File and the Course JSON textarea, and disables Import Course
+    fireEvent.click(within(importDialog).getByRole('button', { name: /^Clear$/i }));
+    expect(within(importDialog).getByLabelText(/^Course JSON$/i)).toBeInTheDocument();
+    expect(within(importDialog).getByText(/Browse File/i)).toBeInTheDocument();
+    expect(within(importDialog).queryByText(/Loaded:\s*big-video-course\.course\.zip/)).not.toBeInTheDocument();
+    expect(importSubmitBtn).toBeDisabled();
+
+    // 3. Stage a real .course.zip and import it
+    const zipEnvelope = {
+      ...EXAMPLE_COURSE_EXPORT,
+      version: 2 as const,
+      course: {
+        ...EXAMPLE_COURSE_EXPORT.course,
+        slug: 'zip101-staged-course',
+        code: 'ZIP101',
+        title: 'Staged ZIP Course',
+        chapters: [
+          {
+            ...EXAMPLE_COURSE_EXPORT.course.chapters[0],
+            resources: [
+              {
+                title: 'Lecture Notes',
+                kind: 'document' as const,
+                file: {
+                  id: 'zip101-file-12345678',
+                  name: 'notes.txt',
+                  mimeType: 'text/plain',
+                  sizeBytes: 12,
+                },
+              },
+            ],
+          },
+        ],
+      },
+      attachments: [
+        {
+          id: 'zip101-file-12345678',
+          name: 'notes.txt',
+          mimeType: 'text/plain',
+          sizeBytes: 12,
+          path: 'files/zip101-file-12345678-notes.txt',
+        },
+      ],
+    };
+    const zipBlob = await createCourseZipBlob(JSON.stringify(zipEnvelope), [
+      {
+        path: 'files/zip101-file-12345678-notes.txt',
+        blob: new Blob(['Hello ZIP!'], { type: 'text/plain' }),
+      },
+    ]);
+    const realZipFile = new File([zipBlob], 'zip101-staged-course.course.zip', {
+      type: 'application/zip',
+    });
+
+    fireEvent.change(within(importDialog).getByLabelText('Upload course file'), {
+      target: { files: [realZipFile] },
+    });
+    await waitFor(() => {
+      expect(within(importDialog).getByText(/Loaded:\s*zip101-staged-course\.course\.zip/)).toBeInTheDocument();
+    });
+    expect(within(importDialog).queryByLabelText(/^Course JSON$/i)).not.toBeInTheDocument();
+
+    fireEvent.click(within(importDialog).getByRole('button', { name: 'Import Course' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /Import Course/i })).not.toBeInTheDocument();
+    });
+
+    expect(screen.getByLabelText(/Course Code/i)).toHaveValue('ZIP101');
+    const storedIds = await listFileIds();
+    expect(storedIds.length).toBeGreaterThanOrEqual(1);
+    const restored = await getFile(storedIds[0]);
+    expect(restored?.name).toBe('notes.txt');
   });
 });

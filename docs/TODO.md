@@ -1,11 +1,12 @@
 ## Goals
-1. [ ] Finish the ongoing auddit and final polish
-2. [ ] Let the user be able to edit notes, and allow note blocks to render LaTeX
-3. [ ] Prepare GDrive folders for the premade courses
-4. [ ] Implement optional login for sync
-5. [ ] `Scheduler` _New Feature_
-6. [ ] `Stacks` _New Feature_
-7. [ ] the WHOLE app should support arabic translation, with english being the default language
+1. [x] Finish the ongoing auddit and final polish
+2. [x] Export/import courses containing uploaded files as a `.zip` archive with a defined hierarchy (`course.json` referencing attached files, keeping the 50 MB JSON limit on `course.json`, no legacy base64 backward compatibility; assessments stay as `.assessment.json`)
+3. [ ] Let the user be able to edit notes, and allow note blocks to render LaTeX
+4. [ ] Prepare GDrive folders for the premade courses
+5. [ ] Implement optional login for sync
+6. [ ] `Scheduler` _New Feature_
+7. [ ] `Stacks` _New Feature_
+8. [ ] the WHOLE app should support arabic translation, with english being the default language
 
 ## PM notes
 _[I] Issue . [C] Change . [B] Bug . [A] Add . [Q] Question to agent_
@@ -26,6 +27,10 @@ _[I] Issue . [C] Change . [B] Bug . [A] Add . [Q] Question to agent_
 - [A] add a category of "Playlist" in materials categories and give it the current red fill of the category "Course", choose another color for course, and switch between the colors of "Video" and "Audio" categories. make sure these changes reflect in all instances where these categories appear
 - [A] add custom scroll bars globally in our app, to overwrite the browser's scroll bar which might break our proprietary design cohesion
 - [C] assessment modal window should have a fixed height instead of an elastic height that changes according to the modal's amount of content, the modal height change when navigating between questions can be distracting 
+
+* [C] Improve some modal windows (e.g. material view video player controls, audio visualiser and controls in material view audio player, misleading text about disabling hints checking answers "until" submision in exam assessment modal window)
+* [A] pptx and docx and other important formats do not play natively in the material viewer, we need to add support for them
+* [I] a lot of PDFs don't load in the native viewer
 
 ## better PM notes
 

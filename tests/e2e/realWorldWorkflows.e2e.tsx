@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { openCourseZipArchive } from '@/lib/courseZip';
 import {
   STORAGE_KEYS,
   installBrowserMocks,
@@ -393,7 +394,7 @@ describe('Tier 4: Real-World End-to-End Student & Instructor Workflows', () => {
       screen.getByRole('heading', { level: 1, name: 'Quantum Lab Seminar' })
     ).toBeInTheDocument();
 
-    // 7. Export .course.json with files
+    // 7. Export .course.zip with files
     fireEvent.click(screen.getByRole('button', { name: 'Export Course' }));
     const exportDialog = getTopDialog();
     const includeCheckbox = within(exportDialog).getByRole('checkbox', {
@@ -401,23 +402,30 @@ describe('Tier 4: Real-World End-to-End Student & Instructor Workflows', () => {
     });
     expect(includeCheckbox).toBeChecked();
     await waitFor(() => {
-      expect(within(exportDialog).getByText(/Embed 2 uploaded files/i)).toBeInTheDocument();
+      expect(within(exportDialog).getByText(/2 uploaded files \(/i)).toBeInTheDocument();
     });
+    expect(
+      within(exportDialog).getByText('phys301-quantum-lab-seminar.course.zip')
+    ).toBeInTheDocument();
     const blobsBeforeExport = mocks.createdBlobs.length;
     fireEvent.click(
-      within(exportDialog).getByRole('button', { name: /Export phys301-quantum-lab-seminar\.course\.json/i })
+      within(exportDialog).getByRole('button', { name: 'Export Course' })
     );
     await waitFor(() => {
       expect(mocks.createdBlobs.length).toBeGreaterThan(blobsBeforeExport);
     });
-    const exportedJson = await mocks.createdBlobs[mocks.createdBlobs.length - 1].readText();
-    const parsedExport = JSON.parse(exportedJson) as {
+    const exportedZipBlob = mocks.createdBlobs[mocks.createdBlobs.length - 1].blob as Blob;
+    const opened = await openCourseZipArchive(exportedZipBlob, 50 * 1024 * 1024);
+    expect(opened.ok).toBe(true);
+    if (!opened.ok) return;
+    const parsedExport = JSON.parse(opened.archive.courseJsonText) as {
       attachments?: Array<{ name: string }>;
     };
     expect(parsedExport.attachments?.map((a) => a.name).sort()).toEqual([
       'apparatus.png',
       'lab-manual.pdf',
     ]);
+    await opened.archive.close();
 
     // 8. Clear browser storage & IDB, then import into fresh catalog
     view1.unmount();
@@ -431,12 +439,10 @@ describe('Tier 4: Real-World End-to-End Student & Instructor Workflows', () => {
       { name: 'Import Course' },
       { timeout: 5000 }
     );
-    const importFile = makeSyntheticFile(
-      'phys301.course.json',
-      exportedJson,
-      'application/json'
-    );
-    fireEvent.change(within(importDialog).getByLabelText('Upload course JSON file'), {
+    const importFile = new File([exportedZipBlob], 'phys301-quantum-lab-seminar.course.zip', {
+      type: 'application/zip',
+    });
+    fireEvent.change(within(importDialog).getByLabelText('Upload course file'), {
       target: { files: [importFile] },
     });
     await waitFor(() => {
@@ -587,14 +593,14 @@ describe('Tier 4: Real-World End-to-End Student & Instructor Workflows', () => {
 
     let blobCount = mocks.createdBlobs.length;
     fireEvent.click(
-      within(backupDialog).getByRole('button', { name: 'Download DEMO201 Progress JSON' })
+      within(backupDialog).getByRole('button', { name: 'Download DEMO201 Progress' })
     );
     expect(mocks.createdBlobs.length).toBe(blobCount + 1);
     const demo201BackupJson = await mocks.createdBlobs[mocks.createdBlobs.length - 1].readText();
 
     fireEvent.click(within(backupDialog).getByRole('tab', { name: 'All Courses' }));
     blobCount = mocks.createdBlobs.length;
-    fireEvent.click(within(backupDialog).getByRole('button', { name: 'Download Progress JSON' }));
+    fireEvent.click(within(backupDialog).getByRole('button', { name: 'Download Progress' }));
     expect(mocks.createdBlobs.length).toBe(blobCount + 1);
     const fullBackupJson = await mocks.createdBlobs[mocks.createdBlobs.length - 1].readText();
     fireEvent.keyDown(window, { key: 'Escape' });

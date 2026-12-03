@@ -253,7 +253,8 @@ describe('CoursePage integration', () => {
 
     // Switch to All Courses tab to download full backup
     fireEvent.click(within(backupDialog).getByRole('tab', { name: 'All Courses' }));
-    fireEvent.click(within(backupDialog).getByRole('button', { name: /Download Progress JSON/i }));
+    expect(within(backupDialog).getByText(BRAND.progressBackupFilename)).toBeInTheDocument();
+    fireEvent.click(within(backupDialog).getByRole('button', { name: /^Download Progress$/i }));
     await waitFor(() => {
       expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
     });

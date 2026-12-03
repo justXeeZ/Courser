@@ -1,16 +1,8 @@
 import type { CourseExportEnvelope } from '@/lib/courseExchange';
+import { buildZipAttachmentPath, createCourseZipBlob } from '@/lib/courseZip';
 import type { AssessmentExportEnvelope } from '@/lib/assessmentExchange';
 import type { ProgressState } from '@/lib/storage/types';
 import type { Chapter, CourseTree, SpineSupplement } from '@/types/course';
-
-function encodeAsciiBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
 
 function prefixFromCode(code: string): string {
   const cleaned = code.toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -148,14 +140,14 @@ export function buildValidCourseExportPayload(
 
   return {
     format: 'college-course-tree',
-    version: 1,
+    version: 2,
     exportedAt: overrides?.exportedAt ?? '2026-11-29T00:00:00.000Z',
     course,
     ...(overrides?.attachments ? { attachments: overrides.attachments } : {}),
   };
 }
 
-export function buildCourseWithTwoAttachmentsPayload(): CourseExportEnvelope {
+export async function buildCourseZipWithTwoAttachmentsFile(): Promise<File> {
   const code = 'ATT201';
   const prefix = prefixFromCode(code);
   const firstText = 'First attachment plain text content for E2E import test.';
@@ -163,10 +155,12 @@ export function buildCourseWithTwoAttachmentsPayload(): CourseExportEnvelope {
 
   const firstId = `${prefix}-file-00000001`;
   const secondId = `${prefix}-file-00000002`;
+  const firstPath = buildZipAttachmentPath(firstId, 'notes-one.txt');
+  const secondPath = buildZipAttachmentPath(secondId, 'notes-two.txt');
 
-  return {
+  const envelope: CourseExportEnvelope = {
     format: 'college-course-tree',
-    version: 1,
+    version: 2,
     exportedAt: '2026-11-29T00:00:00.000Z',
     course: {
       slug: `${prefix}-two-attachments`,
@@ -222,17 +216,26 @@ export function buildCourseWithTwoAttachmentsPayload(): CourseExportEnvelope {
         name: 'notes-one.txt',
         mimeType: 'text/plain',
         sizeBytes: firstText.length,
-        dataBase64: encodeAsciiBase64(firstText),
+        path: firstPath,
       },
       {
         id: secondId,
         name: 'notes-two.txt',
         mimeType: 'text/plain',
         sizeBytes: secondText.length,
-        dataBase64: encodeAsciiBase64(secondText),
+        path: secondPath,
       },
     ],
   };
+
+  const zipBlob = await createCourseZipBlob(JSON.stringify(envelope), [
+    { path: firstPath, blob: new Blob([firstText], { type: 'text/plain' }) },
+    { path: secondPath, blob: new Blob([secondText], { type: 'text/plain' }) },
+  ]);
+
+  return new File([zipBlob], `${prefix}-two-attachments.course.zip`, {
+    type: 'application/zip',
+  });
 }
 
 export function buildValidAssessmentExportPayload(

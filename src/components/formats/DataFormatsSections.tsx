@@ -82,11 +82,19 @@ export function CourseJsonSection() {
     >
       <div className="space-y-2">
         <h2 className="text-lg font-bold text-[var(--text-primary)]">
-          2. Course JSON Format (<code className="font-mono text-base">.course.json</code>)
+          2. Course Package &amp; JSON Format (<code className="font-mono text-base">.course.zip</code> /{' '}
+          <code className="font-mono text-base">.course.json</code>)
         </h2>
         <p className="text-sm text-[var(--text-secondary)]">
-          Exporting a course wraps it in a <code className="font-mono text-xs">.course.json</code>{' '}
-          envelope. When importing, you may provide either the full envelope or a bare{' '}
+          Exporting a course with uploaded files downloads a{' '}
+          <code className="font-mono text-xs">.course.zip</code> archive containing{' '}
+          <code className="font-mono text-xs">course.json</code> at the root and attached binaries
+          under <code className="font-mono text-xs">files/&lt;fileId&gt;-&lt;filename&gt;</code>.
+          Courses without uploaded files (or exported with{' '}
+          <span className="font-medium">Include uploaded files</span> unchecked) download a
+          lightweight <code className="font-mono text-xs">.course.json</code> envelope. When
+          importing, you may provide a <code className="font-mono text-xs">.course.zip</code>{' '}
+          archive, a v2 <code className="font-mono text-xs">.course.json</code> envelope, or a bare{' '}
           <code className="font-mono text-xs">CourseTree</code> object.
         </p>
       </div>

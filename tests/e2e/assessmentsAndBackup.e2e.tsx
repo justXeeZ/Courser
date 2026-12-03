@@ -10,7 +10,12 @@ import {
   type BrowserMocksHandle,
 } from './helpers/appHarness';
 import {
-  buildCourseWithTwoAttachmentsPayload,
+  buildZipAttachmentPath,
+  createCourseZipBlob,
+  openCourseZipArchive,
+} from '@/lib/courseZip';
+import {
+  buildCourseZipWithTwoAttachmentsFile,
   buildPrototypeAttackCourseJson,
   buildPrototypeAttackProgressJson,
   buildValidAssessmentExportPayload,
@@ -19,15 +24,6 @@ import {
 } from './helpers/fixtures';
 
 const OVER_50_MB_BYTES = 50 * 1024 * 1024 + 1;
-
-function encodeBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
 
 function makeOversizedSpyFile(name: string): {
   file: File;
@@ -484,46 +480,61 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Save Course/i }));
     const exportBtn = await screen.findByRole('button', { name: 'Export Course' }, { timeout: 5000 });
 
-    // Export WITH uploaded files
+    // Export WITH uploaded files (.course.zip)
     fireEvent.click(exportBtn);
     const exportDialog1 = await screen.findByRole('dialog', { name: 'Export Course' });
     const includeCheckbox1 = within(exportDialog1).getByLabelText('Include uploaded files');
     expect(includeCheckbox1).toBeChecked();
-    expect(await within(exportDialog1).findByText(/Embed 1 uploaded file/)).toBeInTheDocument();
+    expect(await within(exportDialog1).findByText(/1 uploaded file \(/)).toBeInTheDocument();
+    expect(
+      within(exportDialog1).getByText('demo201-feature-showcase.course.zip')
+    ).toBeInTheDocument();
     fireEvent.click(
-      within(exportDialog1).getByRole('button', {
-        name: /Export demo201-feature-showcase\.course\.json/i,
-      })
+      within(exportDialog1).getByRole('button', { name: 'Export Course' })
     );
     await waitFor(() => {
       expect(mocks.anchorClicks).toHaveLength(1);
     });
-    const withFilesJson = await mocks.createdBlobs[0].readText();
-    const withFilesEnvelope = JSON.parse(withFilesJson) as {
-      attachments?: Array<{ name: string }>;
+    expect(mocks.anchorClicks[0].download).toBe('demo201-feature-showcase.course.zip');
+    const withFilesZipBlob = mocks.createdBlobs[0].blob as Blob;
+    const openedZip = await openCourseZipArchive(withFilesZipBlob, 50 * 1024 * 1024);
+    expect(openedZip.ok).toBe(true);
+    if (!openedZip.ok) return;
+    const withFilesEnvelope = JSON.parse(openedZip.archive.courseJsonText) as {
+      version: number;
+      attachments?: Array<{ name: string; path: string }>;
     };
+    expect(withFilesEnvelope.version).toBe(2);
     expect(withFilesEnvelope.attachments).toHaveLength(1);
     expect(withFilesEnvelope.attachments?.[0].name).toBe('demo-notes.txt');
+    const zippedNoteBlob = await openedZip.archive.readAttachmentBlob(
+      withFilesEnvelope.attachments![0].path,
+      'text/plain'
+    );
+    expect(zippedNoteBlob).not.toBeNull();
+    await openedZip.archive.close();
 
-    // Export WITHOUT uploaded files
+    // Export WITHOUT uploaded files (.course.json)
     fireEvent.click(screen.getByRole('button', { name: 'Export Course' }));
     const exportDialog2 = await screen.findByRole('dialog', { name: 'Export Course' });
     fireEvent.click(within(exportDialog2).getByLabelText('Include uploaded files'));
     expect(within(exportDialog2).getByLabelText('Include uploaded files')).not.toBeChecked();
+    expect(
+      within(exportDialog2).getByText('demo201-feature-showcase.course.json')
+    ).toBeInTheDocument();
     fireEvent.click(
-      within(exportDialog2).getByRole('button', {
-        name: /Export demo201-feature-showcase\.course\.json/i,
-      })
+      within(exportDialog2).getByRole('button', { name: 'Export Course' })
     );
     await waitFor(() => {
       expect(mocks.anchorClicks).toHaveLength(2);
     });
+    expect(mocks.anchorClicks[1].download).toBe('demo201-feature-showcase.course.json');
     const withoutFilesEnvelope = JSON.parse(await mocks.createdBlobs[1].readText()) as {
       attachments?: unknown;
     };
     expect(withoutFilesEnvelope.attachments).toBeUndefined();
 
-    // Navigate to /editor/new and import DEMO201 -> duplicate slug auto-suffixed to -2 with warning banner
+    // Navigate to /editor/new and import exported .course.zip -> duplicate slug auto-suffixed to -2 with warning banner
     fireEvent.click(screen.getByRole('link', { name: /New Course/i }));
     await screen.findByLabelText(/Course Code/i, {}, { timeout: 5000 });
 
@@ -533,17 +544,18 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
       { name: 'Import Course' },
       { timeout: 5000 }
     );
-    const courseFile = makeSyntheticFile('demo201.course.json', withFilesJson, 'application/json');
-    Object.defineProperty(courseFile, 'text', {
-      configurable: true,
-      value: async () => withFilesJson,
+    const courseZipFile = new File([withFilesZipBlob], 'demo201-feature-showcase.course.zip', {
+      type: 'application/zip',
     });
-    fireEvent.change(within(importDialog).getByLabelText('Upload course JSON file'), {
-      target: { files: [courseFile] },
+    fireEvent.change(within(importDialog).getByLabelText('Upload course file'), {
+      target: { files: [courseZipFile] },
     });
     await waitFor(() => {
-      expect(within(importDialog).getByLabelText('Course JSON')).not.toHaveValue('');
+      expect(
+        within(importDialog).getByText(/Loaded:\s*demo201-feature-showcase\.course\.zip/)
+      ).toBeInTheDocument();
     });
+    expect(within(importDialog).queryByLabelText('Course JSON')).not.toBeInTheDocument();
     fireEvent.click(within(importDialog).getByRole('button', { name: 'Import Course' }));
     await waitFor(() => {
       const alert = within(importDialog).queryByRole('alert');
@@ -560,9 +572,10 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
     );
     expect(screen.getByLabelText(/URL Slug/i)).toHaveValue('demo201-feature-showcase-2');
 
-    // Also import buildValidCourseExportPayload with attachment and verify IDB restoration
+    // Also import buildValidCourseExportPayload with attachment as .course.zip and verify IDB restoration
     const attachmentText = 'Portable attachment text restored to IDB.';
     const oldFileId = 'e2e101-file-deadbeef';
+    const attachmentPath = buildZipAttachmentPath(oldFileId, 'portable-syllabus.txt');
     const portableCourse = buildValidCourseExportPayload({
       attachments: [
         {
@@ -570,7 +583,7 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
           name: 'portable-syllabus.txt',
           mimeType: 'text/plain',
           sizeBytes: attachmentText.length,
-          dataBase64: encodeBase64(attachmentText),
+          path: attachmentPath,
         },
       ],
     });
@@ -584,6 +597,12 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
         sizeBytes: attachmentText.length,
       },
     });
+    const portableZipBlob = await createCourseZipBlob(JSON.stringify(portableCourse), [
+      { path: attachmentPath, blob: new Blob([attachmentText], { type: 'text/plain' }) },
+    ]);
+    const portableZipFile = new File([portableZipBlob], 'e2e101.course.zip', {
+      type: 'application/zip',
+    });
 
     fireEvent.click(screen.getByRole('button', { name: /Import Course/i }));
     const importDialog2 = await screen.findByRole(
@@ -591,8 +610,11 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
       { name: 'Import Course' },
       { timeout: 5000 }
     );
-    fireEvent.change(within(importDialog2).getByLabelText('Course JSON'), {
-      target: { value: JSON.stringify(portableCourse) },
+    fireEvent.change(within(importDialog2).getByLabelText('Upload course file'), {
+      target: { files: [portableZipFile] },
+    });
+    await waitFor(() => {
+      expect(within(importDialog2).getByText(/Loaded:\s*e2e101\.course\.zip/)).toBeInTheDocument();
     });
     fireEvent.click(within(importDialog2).getByRole('button', { name: 'Import Course' }));
 
@@ -656,8 +678,11 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
     expect(allCoursesTab).toHaveAttribute('aria-selected', 'false');
 
     // Download This Course scope
+    expect(
+      within(courseBackupDialog).getByText('demo201-feature-showcase-progress.json')
+    ).toBeInTheDocument();
     fireEvent.click(
-      within(courseBackupDialog).getByRole('button', { name: /Download DEMO201 Progress JSON/i })
+      within(courseBackupDialog).getByRole('button', { name: /^Download DEMO201 Progress$/i })
     );
     expect(mocks.anchorClicks[0].download).toBe('demo201-feature-showcase-progress.json');
     const singleCourseBackup = JSON.parse(await mocks.createdBlobs[0].readText()) as {
@@ -669,8 +694,9 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
     // Switch to All Courses tab and download
     fireEvent.click(allCoursesTab);
     expect(allCoursesTab).toHaveAttribute('aria-selected', 'true');
+    expect(within(courseBackupDialog).getByText('college-course-progress.json')).toBeInTheDocument();
     fireEvent.click(
-      within(courseBackupDialog).getByRole('button', { name: /Download Progress JSON/i })
+      within(courseBackupDialog).getByRole('button', { name: /^Download Progress$/i })
     );
     expect(mocks.anchorClicks[1].download).toBe('college-course-progress.json');
     const allBackup = JSON.parse(await mocks.createdBlobs[1].readText()) as {
@@ -748,8 +774,9 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
       target: { files: [backupFile] },
     });
     await waitFor(() => {
-      expect(within(catalogBackupDialog).getByLabelText('Restore from JSON')).not.toHaveValue('');
+      expect(within(catalogBackupDialog).getByText(/Loaded:\s*backup\.json/)).toBeInTheDocument();
     });
+    expect(within(catalogBackupDialog).queryByLabelText('Restore from JSON')).not.toBeInTheDocument();
     fireEvent.click(within(catalogBackupDialog).getByRole('button', { name: 'Restore Progress' }));
     const confirmFullRestore = await screen.findByRole('dialog', {
       name: /Restore progress from JSON\?/i,
@@ -983,7 +1010,7 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
       { timeout: 5000 }
     );
     const oversizedCourseFile = makeOversizedSpyFile('huge-course.course.json');
-    fireEvent.change(within(courseImportDialog).getByLabelText('Upload course JSON file'), {
+    fireEvent.change(within(courseImportDialog).getByLabelText('Upload course file'), {
       target: { files: [oversizedCourseFile.file] },
     });
     const courseAlert = await within(courseImportDialog).findByRole('alert');
@@ -1117,9 +1144,14 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
       });
 
     try {
-      const payload = buildCourseWithTwoAttachmentsPayload();
-      fireEvent.change(within(importDialog).getByLabelText('Course JSON'), {
-        target: { value: JSON.stringify(payload) },
+      const zipFile = await buildCourseZipWithTwoAttachmentsFile();
+      fireEvent.change(within(importDialog).getByLabelText('Upload course file'), {
+        target: { files: [zipFile] },
+      });
+      await waitFor(() => {
+        expect(
+          within(importDialog).getByText(new RegExp(`Loaded:\\s*${zipFile.name}`))
+        ).toBeInTheDocument();
       });
       fireEvent.click(within(importDialog).getByRole('button', { name: 'Import Course' }));
 
