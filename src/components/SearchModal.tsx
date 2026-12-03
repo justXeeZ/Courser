@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X, BookOpen, GitFork, Layers } from 'lucide-react';
+import { Info, Search, X, BookOpen, GitFork, Layers } from 'lucide-react';
 import { useCourses } from '@/store/useCourseStore';
-import { useNavigationGuard } from '@/context/NavigationGuardContext';
-import { useDialogFocus } from '@/hooks/useDialogFocus';
+import { useNavigationGuard } from '@/context/navigationGuardContext';
+import { ModalShell } from '@/components/ModalShell';
+import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
 import { formatCourseTerm } from '@/types/course';
 
 interface SearchModalProps {
@@ -12,7 +13,7 @@ interface SearchModalProps {
 
 interface SearchHit {
   key: string;
-  kind: 'course' | 'chapter' | 'lesson';
+  kind: 'course' | 'chapter' | 'lesson' | 'supplement';
   title: string;
   subtitle: string;
   to: string;
@@ -22,17 +23,9 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
   const { courses } = useCourses();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const { navigateWithGuard } = useNavigationGuard();
-
-  useDialogFocus({
-    isOpen: open,
-    containerRef: dialogRef,
-    initialFocusRef: inputRef,
-    onEscape: onClose,
-  });
 
   useEffect(() => {
     if (open) {
@@ -46,6 +39,7 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
     const courseHits: SearchHit[] = [];
     const chapterHits: SearchHit[] = [];
     const lessonHits: SearchHit[] = [];
+    const supplementHits: SearchHit[] = [];
 
     for (const course of courses) {
       const termLabel = formatCourseTerm(course);
@@ -105,12 +99,83 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
                 to: `/course/${course.slug}?lesson=${lesson.id}`,
               });
             }
+
+            for (const sup of lesson.supplements ?? []) {
+              if (
+                sup.title.toLowerCase().includes(q) ||
+                sup.summary.toLowerCase().includes(q) ||
+                (sup.notes?.toLowerCase().includes(q) ?? false) ||
+                lesson.title.toLowerCase().includes(q) ||
+                chapter.title.toLowerCase().includes(q) ||
+                course.department.toLowerCase().includes(q)
+              ) {
+                supplementHits.push({
+                  key: `supplement-${course.slug}-${sup.id}`,
+                  kind: 'supplement',
+                  title: sup.title,
+                  subtitle: `${course.code} · ${chapter.title} › ${lesson.title}`,
+                  to: `/course/${course.slug}?supplement=${sup.id}`,
+                });
+              }
+            }
+          }
+
+          for (const sup of chapter.supplements ?? []) {
+            if (
+              sup.title.toLowerCase().includes(q) ||
+              sup.summary.toLowerCase().includes(q) ||
+              (sup.notes?.toLowerCase().includes(q) ?? false) ||
+              chapter.title.toLowerCase().includes(q) ||
+              course.department.toLowerCase().includes(q)
+            ) {
+              supplementHits.push({
+                key: `supplement-${course.slug}-${sup.id}`,
+                kind: 'supplement',
+                title: sup.title,
+                subtitle: `${course.code} · ${chapter.title}`,
+                to: `/course/${course.slug}?supplement=${sup.id}`,
+              });
+            }
+          }
+        }
+
+        for (const spineSup of course.supplements ?? []) {
+          if (
+            spineSup.title.toLowerCase().includes(q) ||
+            spineSup.summary.toLowerCase().includes(q) ||
+            (spineSup.notes?.toLowerCase().includes(q) ?? false) ||
+            course.department.toLowerCase().includes(q)
+          ) {
+            supplementHits.push({
+              key: `supplement-${course.slug}-${spineSup.id}`,
+              kind: 'supplement',
+              title: spineSup.title,
+              subtitle: `${course.code} · Supplement`,
+              to: `/course/${course.slug}?supplement=${spineSup.id}`,
+            });
+          }
+          for (const child of spineSup.children ?? []) {
+            if (
+              child.title.toLowerCase().includes(q) ||
+              child.summary.toLowerCase().includes(q) ||
+              (child.notes?.toLowerCase().includes(q) ?? false) ||
+              spineSup.title.toLowerCase().includes(q) ||
+              course.department.toLowerCase().includes(q)
+            ) {
+              supplementHits.push({
+                key: `supplement-${course.slug}-${child.id}`,
+                kind: 'supplement',
+                title: child.title,
+                subtitle: `${course.code} · ${spineSup.title}`,
+                to: `/course/${course.slug}?supplement=${child.id}`,
+              });
+            }
           }
         }
       }
     }
 
-    return [...courseHits, ...chapterHits, ...lessonHits].slice(0, 18);
+    return [...courseHits, ...chapterHits, ...lessonHits, ...supplementHits].slice(0, 18);
   }, [query, courses]);
 
   useEffect(() => {
@@ -123,8 +188,6 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
       activeEl.scrollIntoView({ block: 'nearest' });
     }
   }, [activeIndex]);
-
-  if (!open) return null;
 
   const handleSelect = (to: string) => {
     onClose();
@@ -149,95 +212,93 @@ export function SearchModal({ open, onClose }: SearchModalProps) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[var(--backdrop-modal)] px-4 pt-20"
-      onClick={onClose}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      align="top"
+      maxWidthClass="max-w-lg"
+      ariaLabel="Search courses, chapters, and lessons"
+      initialFocusRef={inputRef}
+      panelClassName="overflow-hidden rounded-xl"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Search courses, chapters, and lessons"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--text-primary)] shadow-2xl"
-      >
-        <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-3.5 py-3 focus-within:ring-2 focus-within:ring-[var(--border-focus)] focus-within:ring-inset">
-          <Search className="h-4 w-4 text-[var(--text-muted)]" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={handleInputKeyDown}
-            placeholder="Search courses, departments, chapters, or lessons..."
-            className="flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close search"
-            className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="max-h-80 overflow-y-auto p-2">
-          <div className="sr-only" role="status" aria-live="polite">
-            {results.length === 0
-              ? 'No matching courses, chapters, or lessons found.'
-              : `${results.length} result${results.length === 1 ? '' : 's'} available.`}
-          </div>
-          {results.length === 0 ? (
-            <p className="px-3 py-6 text-center text-xs text-[var(--text-muted)]">
-              No matching courses, chapters, or lessons found.
-            </p>
-          ) : (
-            <ul className="space-y-1">
-              {results.map((hit, idx) => {
-                const isActive = idx === activeIndex;
-                return (
-                  <li key={hit.key}>
-                    <button
-                      ref={(el) => {
-                        itemRefs.current[idx] = el;
-                      }}
-                      type="button"
-                      onClick={() => handleSelect(hit.to)}
-                      onMouseEnter={() => setActiveIndex(idx)}
-                      data-active={isActive ? 'true' : undefined}
-                      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
-                        isActive
-                          ? 'bg-[var(--surface-hover)]'
-                          : 'hover:bg-[var(--surface-hover)]'
-                      }`}
-                    >
-                      {hit.kind === 'course' ? (
-                        <GitFork className="h-4 w-4 shrink-0 text-[var(--accent-purple)]" />
-                      ) : hit.kind === 'chapter' ? (
-                        <Layers className="h-4 w-4 shrink-0 text-[var(--accent-amber)]" />
-                      ) : (
-                        <BookOpen className="h-4 w-4 shrink-0 text-[var(--accent-peach)]" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-[var(--text-primary)]">
-                          {hit.title}
-                        </div>
-                        <div className="truncate text-xs text-[var(--text-secondary)]">
-                          {hit.subtitle}
-                        </div>
-                      </div>
-                      <span className="rounded bg-[var(--surface-warm-muted)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)] capitalize">
-                        {hit.kind}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+      <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] px-3.5 py-3 focus-within:ring-2 focus-within:ring-[var(--border-focus)] focus-within:ring-inset">
+        <Search className="h-4 w-4 text-[var(--text-muted)]" />
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={handleInputKeyDown}
+          placeholder="Search courses, departments, chapters, or lessons..."
+          className="flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close search"
+          className={`${TOUCH_TARGET_44_CLASS} rounded p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
-    </div>
+
+      <div className="max-h-80 overflow-y-auto p-2">
+        <div className="sr-only" role="status" aria-live="polite">
+          {results.length === 0
+            ? 'No matching courses, chapters, or lessons found.'
+            : `${results.length} result${results.length === 1 ? '' : 's'} available.`}
+        </div>
+        {results.length === 0 ? (
+          <p className="px-3 py-6 text-center text-xs text-[var(--text-muted)]">
+            No matching courses, chapters, or lessons found.
+          </p>
+        ) : (
+          <ul className="space-y-1">
+            {results.map((hit, idx) => {
+              const isActive = idx === activeIndex;
+              return (
+                <li key={hit.key}>
+                  <button
+                    ref={(el) => {
+                      itemRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    onClick={() => handleSelect(hit.to)}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    data-active={isActive ? 'true' : undefined}
+                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--border-focus)] ${
+                      isActive
+                        ? 'bg-[var(--surface-hover)]'
+                        : 'hover:bg-[var(--surface-hover)]'
+                    }`}
+                  >
+                    {hit.kind === 'course' ? (
+                      <GitFork className="h-4 w-4 shrink-0 text-[var(--accent-purple)]" />
+                    ) : hit.kind === 'chapter' ? (
+                      <Layers className="h-4 w-4 shrink-0 text-[var(--accent-amber)]" />
+                    ) : hit.kind === 'supplement' ? (
+                      <Info className="h-4 w-4 shrink-0 text-[var(--accent-teal)]" />
+                    ) : (
+                      <BookOpen className="h-4 w-4 shrink-0 text-[var(--accent-peach)]" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium text-[var(--text-primary)]">
+                        {hit.title}
+                      </div>
+                      <div className="truncate text-xs text-[var(--text-secondary)]">
+                        {hit.subtitle}
+                      </div>
+                    </div>
+                    <span className="rounded bg-[var(--surface-warm-muted)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)] capitalize">
+                      {hit.kind}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </ModalShell>
   );
 }

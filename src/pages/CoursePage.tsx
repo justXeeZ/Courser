@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { downloadBlob } from '@/lib/browserDownload';
 import { findCourseItem } from '@/lib/courseItems';
 import { layoutCourseTree } from '@/lib/layoutTree';
-import { ROADMAP_COLORS } from '@/lib/theme';
+import { DARK_ROADMAP_SVG_COLORS, ROADMAP_COLORS } from '@/lib/theme';
 import { useCourses } from '@/store/useCourseStore';
 import { useProgress } from '@/store/useProgressStore';
 import { CourseHeader, type CourseViewTab } from '@/components/CourseHeader';
+import { CourseNotFoundView } from '@/components/CourseNotFoundView';
 import { ProgressStrip } from '@/components/ProgressStrip';
 import {
   CourseTreeCanvas,
@@ -14,14 +16,24 @@ import {
 } from '@/components/CourseTreeCanvas';
 import { ChecklistView } from '@/components/ChecklistView';
 import { QuickStatusPill } from '@/components/QuickStatusPill';
-import { LessonDrawer } from '@/components/LessonDrawer';
-import { ChapterDrawer } from '@/components/ChapterDrawer';
+import { CourseItemDrawer } from '@/components/CourseItemDrawer';
 import { ExportCourseDialog } from '@/components/ExportCourseDialog';
 import { ProgressBackupDialog } from '@/components/ProgressBackupDialog';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { MaterialViewerModal } from '@/components/viewer/MaterialViewerModal';
-import { AssessmentRunnerModal } from '@/components/assessment/AssessmentRunnerModal';
+import { ModalLoadingFallback } from '@/components/ModalLoadingFallback';
 import type { Chapter, LessonResource } from '@/types/course';
+
+const MaterialViewerModal = lazy(() =>
+  import('@/components/viewer/MaterialViewerModal').then((m) => ({
+    default: m.MaterialViewerModal,
+  }))
+);
+
+const AssessmentRunnerModal = lazy(() =>
+  import('@/components/assessment/AssessmentRunnerModal').then((m) => ({
+    default: m.AssessmentRunnerModal,
+  }))
+);
 
 export function CoursePage() {
   const { slug = '' } = useParams();
@@ -101,41 +113,34 @@ export function CoursePage() {
   );
 
   const layout = useMemo(() => (course ? layoutCourseTree(course) : null), [course]);
+  const courseSlug = course?.slug;
+  const courseCode = course?.code;
+  const courseTitle = course?.title;
+  const backupCourse = useMemo(
+    () =>
+      courseSlug !== undefined && courseCode !== undefined && courseTitle !== undefined
+        ? { slug: courseSlug, code: courseCode, title: courseTitle }
+        : undefined,
+    [courseSlug, courseCode, courseTitle]
+  );
 
   if (!course || !layout) {
-    return (
-      <main id="main-content" className="min-h-[calc(100vh-64px)] bg-[var(--surface-canvas)] px-4 py-16 text-[var(--text-primary)]">
-        <div className="mx-auto max-w-md rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 text-center shadow-xs">
-          <h1 className="mb-2 text-xl font-bold text-[var(--text-primary)]">
-            Course Not Found
-          </h1>
-          <p className="mb-5 text-sm text-[var(--text-secondary)]">
-            We could not find a course tree matching <code className="font-mono">{slug}</code>.
-          </p>
-          <Link
-            to="/"
-            className="inline-flex items-center rounded-md bg-[var(--solid-bg)] px-4 py-2 text-sm font-semibold text-[var(--solid-text)] hover:bg-[var(--solid-bg-hover)]"
-          >
-            Back to All Courses
-          </Link>
-        </div>
-      </main>
-    );
+    return <CourseNotFoundView slug={slug} />;
   }
 
   const statuses = getCourseStatuses(course.slug);
   const stats = getCourseStats(course);
   const requestedLessonId = searchParams.get('lesson');
   const requestedChapterId = searchParams.get('chapter');
+  const requestedSupplementId = searchParams.get('supplement');
 
   const resolvedItem = requestedLessonId
     ? findCourseItem(course, requestedLessonId)
     : requestedChapterId
       ? findCourseItem(course, requestedChapterId)
-      : undefined;
-
-  const activeLessonEntry = resolvedItem?.kind === 'lesson' ? resolvedItem : undefined;
-  const activeChapterEntry = resolvedItem?.kind === 'chapter' ? resolvedItem : undefined;
+      : requestedSupplementId
+        ? findCourseItem(course, requestedSupplementId)
+        : undefined;
 
   const openItem = (itemId: string) => {
     if (hasSubModalOpen) return;
@@ -144,6 +149,8 @@ export function CoursePage() {
     if (!item) return;
     if (item.kind === 'chapter') {
       setSearchParams({ chapter: item.id }, { replace: false });
+    } else if (item.kind === 'supplement') {
+      setSearchParams({ supplement: item.id }, { replace: false });
     } else {
       setSearchParams({ lesson: item.id }, { replace: false });
     }
@@ -163,35 +170,43 @@ export function CoursePage() {
   const handleDownloadSvg = () => {
     const svgEl = svgRef.current;
     if (!svgEl) return;
+    const isDark =
+      typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+    const svgPalette = isDark ? DARK_ROADMAP_SVG_COLORS : ROADMAP_COLORS;
     const clone = svgEl.cloneNode(true) as SVGSVGElement;
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('width', String(layout.width));
+    clone.setAttribute('height', String(layout.height));
+    clone.style.backgroundColor = isDark ? DARK_ROADMAP_SVG_COLORS.surfaceBg : '#fdfcfa';
     const styleTag = document.createElementNS('http://www.w3.org/2000/svg', 'style');
     styleTag.textContent = `
       :root {
-        --svg-chapter-fill: ${ROADMAP_COLORS.chapterFill};
-        --svg-lesson-fill: ${ROADMAP_COLORS.lessonFill};
-        --svg-edge-color: ${ROADMAP_COLORS.edgeBlue};
+        --svg-chapter-fill: ${svgPalette.chapterFill};
+        --svg-lesson-fill: ${svgPalette.lessonFill};
+        --svg-supplement-fill: ${svgPalette.supplementFill};
+        --svg-node-stroke: ${svgPalette.nodeStroke};
+        --svg-edge-color: ${svgPalette.edgeBlue};
+        --svg-node-text: ${ROADMAP_COLORS.nodeText};
+        --svg-done-fill: ${ROADMAP_COLORS.statusDoneFill};
+        --svg-learning-fill: ${ROADMAP_COLORS.statusLearningFill};
+        --svg-skipped-fill: ${ROADMAP_COLORS.statusSkippedFill};
+        --svg-skipped-text: ${ROADMAP_COLORS.statusSkippedText};
       }
-      text { font-family: "Balsamiq Sans", ui-sans-serif, system-ui, sans-serif; }
+      text.node-label { font-family: "Balsamiq Sans", ui-sans-serif, system-ui, sans-serif; }
       g.node-done > rect.node-rect { fill: ${ROADMAP_COLORS.statusDoneFill}; }
       g.node-done > text.node-label { fill: ${ROADMAP_COLORS.nodeText}; text-decoration: line-through; }
       g.node-learning > rect.node-rect { fill: ${ROADMAP_COLORS.statusLearningFill}; }
       g.node-learning > text.node-label { fill: ${ROADMAP_COLORS.nodeText}; text-decoration: underline; }
       g.node-skipped > rect.node-rect { fill: ${ROADMAP_COLORS.statusSkippedFill}; }
       g.node-skipped > text.node-label { fill: ${ROADMAP_COLORS.statusSkippedText}; text-decoration: line-through; }
-      g.node-highlighted > rect.node-rect { stroke: ${ROADMAP_COLORS.edgeBlue}; stroke-width: 3.4; }
+      g.node-highlighted > rect.node-rect { stroke: ${svgPalette.edgeBlue}; stroke-width: 3.4; }
     `;
     clone.prepend(styleTag);
 
     const blob = new Blob([new XMLSerializer().serializeToString(clone)], {
       type: 'image/svg+xml;charset=utf-8',
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${course.slug}-tree.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(blob, `${course.slug}-tree.svg`);
   };
 
   return (
@@ -219,12 +234,14 @@ export function CoursePage() {
           <CourseTreeCanvas
             layout={layout}
             statuses={statuses}
-            activeLessonId={activeLessonEntry?.lesson.id ?? null}
-            activeChapterId={activeChapterEntry?.chapter.id ?? null}
+            activeLessonId={resolvedItem?.kind === 'lesson' ? resolvedItem.lesson.id : null}
+            activeChapterId={resolvedItem?.kind === 'chapter' ? resolvedItem.chapter.id : null}
+            activeSupplementId={resolvedItem?.kind === 'supplement' ? resolvedItem.id : null}
             statusFilter={statusFilter}
             svgRef={svgRef}
             onSelectLesson={openItem}
             onSelectChapter={handleSelectChapter}
+            onSelectSupplement={openItem}
             onQuickToggleDone={(itemId) => toggleDone(course.slug, itemId)}
             onContextMenuLesson={(itemId, anchor) => {
               clearHoverCloseTimer();
@@ -250,6 +267,7 @@ export function CoursePage() {
             statusFilter={statusFilter}
             onSelectLesson={openItem}
             onSelectChapter={handleSelectChapter}
+            onSelectSupplement={openItem}
             onToggleDone={(itemId) => toggleDone(course.slug, itemId)}
           />
         )}
@@ -275,51 +293,25 @@ export function CoursePage() {
         />
       )}
 
-      {/* 600px Slide-Over Lesson Drawer */}
-      {activeLessonEntry && (
-        <LessonDrawer
+      {/* 600px Slide-Over Item Overview Drawer */}
+      {resolvedItem && (
+        <CourseItemDrawer
           course={course}
-          chapter={activeLessonEntry.chapter}
-          lesson={activeLessonEntry.lesson}
-          status={getLessonStatus(course.slug, activeLessonEntry.lesson.id)}
+          item={resolvedItem}
+          status={getLessonStatus(course.slug, resolvedItem.id)}
           statuses={statuses}
           courseSlug={course.slug}
           onChangeStatus={(next) => {
             if (!hasSubModalOpen) {
-              setLessonStatus(course.slug, activeLessonEntry.lesson.id, next);
+              setLessonStatus(course.slug, resolvedItem.id, next);
             }
           }}
           onSelectItem={openItem}
+          onToggleItemDone={(itemId) => toggleDone(course.slug, itemId)}
           onOpenMaterialViewer={(resource) => setActiveViewerMaterial(resource)}
           onOpenAssessment={(resource) =>
             setActiveAssessmentMaterial({
-              itemId: activeLessonEntry.lesson.id,
-              resource,
-            })
-          }
-          onClose={closeDrawer}
-        />
-      )}
-
-      {/* 600px Slide-Over Chapter Overview Drawer */}
-      {activeChapterEntry && (
-        <ChapterDrawer
-          course={course}
-          chapter={activeChapterEntry.chapter}
-          status={getLessonStatus(course.slug, activeChapterEntry.chapter.id)}
-          statuses={statuses}
-          courseSlug={course.slug}
-          onChangeStatus={(next) => {
-            if (!hasSubModalOpen) {
-              setLessonStatus(course.slug, activeChapterEntry.chapter.id, next);
-            }
-          }}
-          onSelectItem={openItem}
-          onToggleLessonDone={(lessonId) => toggleDone(course.slug, lessonId)}
-          onOpenMaterialViewer={(resource) => setActiveViewerMaterial(resource)}
-          onOpenAssessment={(resource) =>
-            setActiveAssessmentMaterial({
-              itemId: activeChapterEntry.chapter.id,
+              itemId: resolvedItem.id,
               resource,
             })
           }
@@ -328,21 +320,27 @@ export function CoursePage() {
       )}
 
       {/* Native In-App Material Viewer Modal */}
-      <MaterialViewerModal
-        isOpen={Boolean(activeViewerMaterial)}
-        resource={activeViewerMaterial}
-        onClose={() => setActiveViewerMaterial(null)}
-      />
+      {activeViewerMaterial && (
+        <Suspense fallback={<ModalLoadingFallback />}>
+          <MaterialViewerModal
+            isOpen={true}
+            resource={activeViewerMaterial}
+            onClose={() => setActiveViewerMaterial(null)}
+          />
+        </Suspense>
+      )}
 
       {/* Interactive Exam / Assignment Runner Modal */}
       {activeAssessmentMaterial && (
-        <AssessmentRunnerModal
-          isOpen={true}
-          courseSlug={course.slug}
-          itemId={activeAssessmentMaterial.itemId}
-          resource={activeAssessmentMaterial.resource}
-          onClose={() => setActiveAssessmentMaterial(null)}
-        />
+        <Suspense fallback={<ModalLoadingFallback />}>
+          <AssessmentRunnerModal
+            isOpen={true}
+            courseSlug={course.slug}
+            itemId={activeAssessmentMaterial.itemId}
+            resource={activeAssessmentMaterial.resource}
+            onClose={() => setActiveAssessmentMaterial(null)}
+          />
+        </Suspense>
       )}
 
       {/* Export Course (.course.json) Dialog */}
@@ -356,7 +354,7 @@ export function CoursePage() {
       <ProgressBackupDialog
         open={backupModalOpen}
         onClose={() => setBackupModalOpen(false)}
-        course={{ slug: course.slug, code: course.code, title: course.title }}
+        course={backupCourse}
       />
 
       <ConfirmDialog

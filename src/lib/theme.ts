@@ -1,8 +1,7 @@
 export const ROADMAP_COLORS = {
   chapterFill: '#fde68a',
-  chapterHover: '#fcd34d',
   lessonFill: '#fad2c6',
-  lessonHover: '#f5b5a2',
+  supplementFill: '#ccfbf1',
   nodeStroke: '#000000',
   nodeText: '#000000',
   edgeBlue: '#7c3aed',
@@ -13,7 +12,16 @@ export const ROADMAP_COLORS = {
   statusDoneBadgeFill: '#15803d',
   statusLearningBadgeFill: '#7c3aed',
   statusDefaultBadgeFill: '#0f172b',
-  darkNavBg: '#0f172b',
+  badgeInk: '#ffffff',
+} as const;
+
+export const DARK_ROADMAP_SVG_COLORS = {
+  chapterFill: '#f5cf6b',
+  lessonFill: '#f2a891',
+  supplementFill: '#99f6e4',
+  nodeStroke: '#cbd5e1',
+  edgeBlue: '#a78bfa',
+  surfaceBg: '#121926',
 } as const;
 
 export const RESOURCE_BADGE_STYLES = {
@@ -23,11 +31,15 @@ export const RESOURCE_BADGE_STYLES = {
   },
   video: {
     label: 'Video',
-    className: 'bg-purple-300 text-slate-950 dark:bg-purple-400/25 dark:text-purple-200',
+    className: 'bg-rose-300 text-slate-950 dark:bg-rose-400/25 dark:text-rose-200',
   },
   audio: {
     label: 'Audio',
-    className: 'bg-rose-300 text-slate-950 dark:bg-rose-400/25 dark:text-rose-200',
+    className: 'bg-purple-300 text-slate-950 dark:bg-purple-400/25 dark:text-purple-200',
+  },
+  playlist: {
+    label: 'Playlist',
+    className: 'bg-red-600 text-white dark:bg-red-600 dark:text-white',
   },
   lab: {
     label: 'Lab',
@@ -43,7 +55,7 @@ export const RESOURCE_BADGE_STYLES = {
   },
   course: {
     label: 'Course',
-    className: 'bg-red-600 text-white dark:bg-red-600 dark:text-white',
+    className: 'bg-orange-700 text-white dark:bg-orange-500 dark:text-slate-950',
   },
   official: {
     label: 'Official',
@@ -58,5 +70,3 @@ export const RESOURCE_BADGE_STYLES = {
     className: 'bg-indigo-600 text-white dark:bg-indigo-500 dark:text-white',
   },
 } as const;
-
-export type ResourceKindKey = keyof typeof RESOURCE_BADGE_STYLES;

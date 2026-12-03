@@ -9,7 +9,7 @@ export const demo201FeatureShowcase: CourseTree = {
   semester: 1,
   credits: 4,
   description:
-    'A comprehensive feature overview that showcases the entire application: all 10 material kinds (including audio), recommended pinning, interactive LaTeX exams and assignments, From → To week ranges (Week 1-3, Week 11), top-right Ch1 and Ch2 / L1 drawer tags, bounded 2D tree panning with 50%–250% zoom, left/right/auto branch placement, cross-chapter prerequisites, a six-lesson chapter, long titles, and direct milestone chapters.',
+    'A comprehensive feature overview that showcases the entire application: all 11 material kinds (including audio and playlist), recommended pinning, interactive LaTeX exams and assignments, From → To week ranges (Week 1-3, Week 11), top-right Ch1 and Ch2 / L1 drawer tags, bounded 2D tree panning with 50%–250% zoom, left/right/auto branch placement, cross-chapter prerequisites, a six-lesson chapter, long titles, and direct milestone chapters.',
   chapters: [
     {
       id: 'demo201-ch1-foundations-core-layouts',
@@ -31,6 +31,28 @@ export const demo201FeatureShowcase: CourseTree = {
           url: 'https://algs4.cs.princeton.edu/home/',
           kind: 'textbook',
           recommended: true,
+        },
+        {
+          title: 'Full Lecture Video Playlist',
+          kind: 'playlist',
+          url: 'https://www.youtube.com/playlist?list=PLUl4u3cNGP63EdVPNLG3ToM6LaEUuStEY',
+        },
+      ],
+      supplements: [
+        {
+          id: 'demo201-ch1-s1-syllabus-reference-card',
+          title: 'Syllabus Reference Card',
+          summary:
+            'Informational chapter child supplement (trackable: false) demonstrating typed custom fields without affecting progress.',
+          notes:
+            'Informational supplements display a dashed border on the tree and an Info badge in the Syllabus Checklist.',
+          side: 'right',
+          trackable: false,
+          customFields: [
+            { label: 'Grading Policy', value: '40% Labs / 60% Exams', type: 'text' },
+            { label: 'Level', value: 'Undergraduate', type: 'badge' },
+          ],
+          resources: [],
         },
       ],
       lessons: [
@@ -124,7 +146,7 @@ export const demo201FeatureShowcase: CourseTree = {
       description:
         'A six-lesson chapter demonstrating default-collapsed editor cards, sticky editor scrolling with Ch2 / L1 context badges, a 40-character lesson title, cross-chapter links, and a lesson-to-chapter prerequisite.',
       notes:
-        'Open this course in the editor to see all existing chapters and lessons load collapsed by default for a clean overview, then expand Chapter 2 to see the sticky context bar track your focus across all six sky-blue-accented sub-lessons.',
+        'Open this course in the editor to see all existing chapters and lessons load collapsed by default for a clean overview, then expand Chapter 2 to see the sticky context bar track your focus across all six burnt-peach-accented sub-lessons.',
       prerequisites: ['demo201-ch1-foundations-core-layouts'],
       resources: [
         {
@@ -219,6 +241,20 @@ export const demo201FeatureShowcase: CourseTree = {
                   },
                 ],
               },
+            },
+          ],
+          supplements: [
+            {
+              id: 'demo201-ch2-l1-s1-recurrence-cheat-sheet',
+              title: 'Recurrence Cheat Sheet',
+              summary:
+                'Lesson child supplement (side: "down") attached directly below Asymptotic Notation & Recurrences.',
+              side: 'down',
+              customFields: [
+                { label: 'Focus', value: 'Master Theorem Cases', type: 'badge' },
+                { label: 'Tip', value: 'Compare f(n) vs n^(log_b a)', type: 'text' },
+              ],
+              resources: [],
             },
           ],
         },
@@ -408,6 +444,48 @@ export const demo201FeatureShowcase: CourseTree = {
         },
       ],
       lessons: [],
+    },
+  ],
+  supplements: [
+    {
+      id: 'demo201-s1-midterm-checkpoint',
+      title: 'Midterm Checkpoint',
+      summary:
+        'Spine Supplement positioned between Chapter 2 and Chapter 3 with typed custom fields and a child supplement.',
+      notes:
+        'Click this Teal spine supplement or its child to inspect typed custom fields (date, badge, text, link), prerequisites, and materials.',
+      afterChapterOrder: 2,
+      prerequisites: ['demo201-ch2-six-lesson-deep-dive'],
+      customFields: [
+        { label: 'Exam Date', value: '30/11/2026', type: 'date' },
+        { label: 'Weight', value: '25% of Grade', type: 'badge' },
+        { label: 'Room', value: 'Hall B-204', type: 'text' },
+        {
+          label: 'Formula Sheet',
+          value: 'https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/',
+          type: 'link',
+        },
+      ],
+      resources: [
+        {
+          title: 'Midterm Study Guide',
+          url: 'https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/pages/quizzes/',
+          kind: 'document',
+        },
+      ],
+      children: [
+        {
+          id: 'demo201-s1-s1-office-hours-prep',
+          title: 'Office Hours Prep',
+          summary:
+            'Trackable child Supplement branching off the Midterm Checkpoint spine supplement.',
+          side: 'right',
+          customFields: [
+            { label: 'Schedule', value: 'Tue/Thu 14:00–16:00', type: 'text' },
+          ],
+          resources: [],
+        },
+      ],
     },
   ],
 };

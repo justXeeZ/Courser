@@ -1,13 +1,17 @@
-import { describe, expect, it, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { StrictMode, type ReactNode } from 'react';
 import { COURSES } from '@/data/courses';
+import { CourseProvider } from '@/store/CourseProvider';
 import {
   COURSES_STORAGE_KEY,
-  CourseProvider,
   loadCoursesCatalog,
+  loadCoursesCatalogDetailed,
+  saveCoursesCatalog,
   useCourses,
 } from '@/store/useCourseStore';
+import type { StorageLike } from '@/lib/storage/types';
+import { rekeyCourseContentIds } from '@/lib/courseIds';
 import type { CourseTree } from '@/types/course';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -57,6 +61,10 @@ const sampleNewCourse: CourseTree = {
 describe('useCourseStore CRUD, migration, and repository boundaries', () => {
   beforeEach(() => {
     window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('adds, edits with idMap/previousSlug, persists, and deletes courses', () => {
@@ -219,5 +227,125 @@ describe('useCourseStore CRUD, migration, and repository boundaries', () => {
     });
 
     expect(result.current.courses).toHaveLength(2);
+  });
+
+  it('skips initial-mount localStorage writes (even under StrictMode), persists on mutations, and syncs cross-tab StorageEvent without echoing', () => {
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    const strictWrapper = ({ children }: { children: ReactNode }) => (
+      <StrictMode>
+        <CourseProvider>{children}</CourseProvider>
+      </StrictMode>
+    );
+
+    const { result } = renderHook(() => useCourses(), { wrapper: strictWrapper });
+    expect(setItemSpy).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(COURSES_STORAGE_KEY)).toBeNull();
+
+    // Mutation writes once per action
+    act(() => {
+      const res = result.current.addCourse(sampleNewCourse);
+      expect(res.ok).toBe(true);
+    });
+    expect(setItemSpy).toHaveBeenCalledTimes(1);
+
+    setItemSpy.mockClear();
+    const updatedCourse = result.current.getCourseBySlug('math201-linear-algebra')!;
+    act(() => {
+      const res = result.current.updateCourse('math201-linear-algebra', {
+        ...updatedCourse,
+        title: 'Linear Algebra II',
+      });
+      expect(res.ok).toBe(true);
+    });
+    expect(setItemSpy).toHaveBeenCalledTimes(1);
+
+    setItemSpy.mockClear();
+    act(() => {
+      result.current.deleteCourse('math201-linear-algebra');
+    });
+    expect(setItemSpy).toHaveBeenCalledTimes(1);
+
+    setItemSpy.mockClear();
+    act(() => {
+      result.current.resetCatalogToDefaults();
+    });
+    expect(setItemSpy).toHaveBeenCalledTimes(1);
+
+    // Cross-tab StorageEvent adopts updated catalog without echoing setItem
+    setItemSpy.mockClear();
+    const remoteCourse = rekeyCourseContentIds({
+      ...sampleNewCourse,
+      slug: 'remote-course-1',
+      code: 'REM101',
+      title: 'Remote Course',
+    });
+    const remoteCatalog = [...COURSES, remoteCourse];
+    window.localStorage.setItem(
+      COURSES_STORAGE_KEY,
+      JSON.stringify({ version: 2, courses: remoteCatalog })
+    );
+    setItemSpy.mockClear();
+
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: COURSES_STORAGE_KEY,
+          newValue: window.localStorage.getItem(COURSES_STORAGE_KEY),
+        })
+      );
+    });
+
+    expect(result.current.getCourseBySlug('remote-course-1')?.title).toBe('Remote Course');
+    expect(setItemSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejects reserved prototype-key slugs in addCourse and updateCourse', () => {
+    const { result } = renderHook(() => useCourses(), { wrapper });
+
+    for (const badSlug of ['constructor', 'prototype']) {
+      act(() => {
+        const addRes = result.current.addCourse({
+          ...sampleNewCourse,
+          slug: badSlug,
+        });
+        expect(addRes.ok).toBe(false);
+        if (!addRes.ok) {
+          expect(addRes.error).toMatch(/reserved prototype key/i);
+        }
+      });
+    }
+
+    act(() => {
+      expect(result.current.addCourse(sampleNewCourse).ok).toBe(true);
+    });
+
+    const created = result.current.getCourseBySlug('math201-linear-algebra')!;
+    for (const badSlug of ['constructor', 'prototype']) {
+      act(() => {
+        const updRes = result.current.updateCourse('math201-linear-algebra', {
+          ...created,
+          slug: badSlug,
+        });
+        expect(updRes.ok).toBe(false);
+        if (!updRes.ok) {
+          expect(updRes.error).toMatch(/reserved prototype key/i);
+        }
+      });
+    }
+  });
+
+  it('handles null storage and minimal StorageLike without removeItem cleanly', () => {
+    expect(loadCoursesCatalogDetailed(null).courses).toHaveLength(COURSES.length);
+    expect(saveCoursesCatalog(COURSES, null)).toEqual({ ok: true });
+
+    const backing = new Map<string, string>();
+    const minimalStorage: StorageLike = {
+      getItem: (k) => backing.get(k) ?? null,
+      setItem: (k, v) => {
+        backing.set(k, v);
+      },
+    };
+    expect(saveCoursesCatalog([COURSES[0]], minimalStorage)).toEqual({ ok: true });
+    expect(loadCoursesCatalogDetailed(minimalStorage).courses).toHaveLength(1);
   });
 });

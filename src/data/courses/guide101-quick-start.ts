@@ -76,7 +76,7 @@ export const guide101QuickStart: CourseTree = {
           id: 'guide101-ch2-l1-chapters-vs-sub-lessons',
           title: 'Chapters vs Sub-Lessons',
           summary:
-            'Dark-bordered boxes down the center spine represent major chapters, while cream-colored branch nodes represent sub-lessons inside each chapter. Drag with your mouse or swipe on touchscreens to freely pan the bounded 2D tree canvas in any direction, zoom from 50% up to 250%, or switch to the linear Checklist View.',
+            'Dark-bordered boxes down the center spine represent major chapters, while burnt-peach branch nodes represent sub-lessons inside each chapter. Drag with your mouse or swipe on touchscreens to freely pan the bounded 2D tree canvas in any direction, zoom from 50% up to 250%, or switch to the linear Checklist View.',
           notes:
             'In Tree View, lessons can sit on the left branch, the right branch, or be auto-balanced along the chapter, and panning is clamped to the tree bounds so the syllabus never gets lost off-screen.\nChecklist View groups those same items into collapsible chapter sections, stacking chapter tags vertically on smaller mobile screens so long chapter titles always have room.',
           side: 'left',
@@ -112,7 +112,7 @@ export const guide101QuickStart: CourseTree = {
           summary:
             'Clicking any chapter node on the spine opens the Chapter Overview drawer with a top-right Ch1 badge rather than jumping into its first lesson. Inside, you can switch between Overview and Notes tabs, review prerequisites and chapter-level materials, and toggle sub-lesson completion directly.',
           notes:
-            'Lesson drawers display a matching sky-blue Ch2 / L1 badge in the top-right corner so you always know your exact syllabus position.\nMulti-lesson chapters hide the empty Chapter Materials box automatically when no chapter-level materials are attached, and the Notes tab appears only when study notes are present.\nThe URL updates to ?chapter=<id> or ?lesson=<id>, making links shareable and refresh-safe.',
+            'Lesson drawers display a matching burnt-peach Ch2 / L1 badge in the top-right corner so you always know your exact syllabus position.\nMulti-lesson chapters hide the empty Chapter Materials box automatically when no chapter-level materials are attached, and the Notes tab appears only when study notes are present.\nThe URL updates to ?chapter=<id> or ?lesson=<id>, making links shareable and refresh-safe.',
           side: 'left',
           prerequisites: ['guide101-ch2-l1-chapters-vs-sub-lessons'],
           resources: [
@@ -248,6 +248,23 @@ export const guide101QuickStart: CourseTree = {
           ],
         },
       ],
+      supplements: [
+        {
+          id: 'guide101-ch4-s1-supplements-overview',
+          title: 'Supplements Overview',
+          summary:
+            'Teal-accented Supplements can sit on the main spine, under a chapter, or off any sub-lesson—with typed custom fields and an optional informational-only toggle.',
+          notes:
+            'Supplements support materials, prerequisites, and notes just like chapters and lessons.\nThis supplement is marked Informational (trackable: false), so it shows a dashed border on the tree and does not affect your course completion percentage.',
+          side: 'right',
+          trackable: false,
+          customFields: [
+            { label: 'Color Family', value: 'Teal', type: 'badge' },
+            { label: 'Placements', value: 'Spine, Chapter, Lesson', type: 'text' },
+          ],
+          resources: [],
+        },
+      ],
     },
     {
       id: 'guide101-ch5-backup-import-export',
@@ -293,6 +310,36 @@ export const guide101QuickStart: CourseTree = {
         },
       ],
       lessons: [],
+    },
+  ],
+  supplements: [
+    {
+      id: 'guide101-s1-supplements-sandbox',
+      title: 'Supplements Sandbox',
+      summary:
+        'A spine-level Supplement placed after Chapter 6 with a child Supplement and typed custom fields.',
+      notes:
+        'Spine Supplements can be placed before, between, or after any chapter using afterChapterOrder, and can host child Supplements.',
+      afterChapterOrder: 6,
+      prerequisites: ['guide101-ch6-dark-mode-data-formats'],
+      customFields: [
+        { label: 'Role', value: 'Interactive Guide', type: 'badge' },
+        { label: 'Format Docs', value: 'https://courser.app/docs/data-formats', type: 'link' },
+      ],
+      resources: [],
+      children: [
+        {
+          id: 'guide101-s1-s1-trying-custom-fields',
+          title: 'Trying Custom Fields',
+          summary:
+            'Inspect typed custom fields (text, link, badge, date) in the Teal Supplement drawer and toggle completion like any lesson.',
+          side: 'left',
+          customFields: [
+            { label: 'Field Types', value: 'text, link, badge, date', type: 'text' },
+          ],
+          resources: [],
+        },
+      ],
     },
   ],
 };

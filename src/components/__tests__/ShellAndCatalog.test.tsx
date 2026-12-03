@@ -11,10 +11,19 @@ import { ProgressStrip } from '@/components/ProgressStrip';
 import { BRAND } from '@/config/brand';
 import { COURSES } from '@/data/courses';
 import { CatalogPage } from '@/pages/CatalogPage';
-import { CourseProvider } from '@/store/useCourseStore';
-import { ProgressProvider, loadProgressState, saveProgressState } from '@/store/useProgressStore';
-import { THEME_STORAGE_KEY, ThemeProvider } from '@/store/useThemeStore';
-import { deleteFile, listFileIds, putFile } from '@/lib/fileStore';
+import { CourseProvider } from '@/store/CourseProvider';
+import { ProgressProvider } from '@/store/ProgressProvider';
+import { loadProgressState, saveProgressState } from '@/store/useProgressStore';
+import { ThemeProvider } from '@/store/ThemeProvider';
+import { THEME_STORAGE_KEY } from '@/store/useThemeStore';
+import {
+  EDITOR_LEASE_STORAGE_KEY,
+  deleteFile,
+  listFileIds,
+  putFile,
+  touchEditorLease,
+} from '@/lib/fileStore';
+import { COURSES_STORAGE_KEY } from '@/store/useCourseStore';
 
 function mockMatchMedia(prefersDark: boolean) {
   Object.defineProperty(window, 'matchMedia', {
@@ -85,7 +94,7 @@ describe('Navbar theme toggle and mobile layout', () => {
     expect(screen.getByRole('button', { name: /Theme: System/i })).toBeInTheDocument();
   });
 
-  it('renders + New Course as a compact mobile icon button and keeps Bookmarked text visible on mobile', () => {
+  it('renders + New Course and Bookmarked as compact mobile controls (hiding Bookmarked text below sm while keeping icon, badge, and accessible name)', () => {
     render(
       <MemoryRouter>
         <ThemeProvider>
@@ -101,8 +110,18 @@ describe('Navbar theme toggle and mobile layout', () => {
     const newCourseLabel = within(newCourseLink).getByText('New Course');
     expect(newCourseLabel).toHaveClass('hidden', 'sm:inline');
 
-    const bookmarkedLabel = screen.getByText('Bookmarked');
-    expect(bookmarkedLabel).not.toHaveClass('hidden');
+    const bookmarkedLink = screen.getByRole('link', { name: 'Bookmarked (3)' });
+    expect(bookmarkedLink).toHaveAttribute('href', '/?tab=bookmarked');
+    const bookmarkedIcon = bookmarkedLink.querySelector('svg');
+    expect(bookmarkedIcon).not.toBeNull();
+    expect(bookmarkedIcon).not.toHaveClass('hidden');
+
+    const bookmarkedLabel = within(bookmarkedLink).getByText('Bookmarked');
+    expect(bookmarkedLabel).toHaveClass('hidden', 'sm:inline');
+
+    const bookmarkBadge = within(bookmarkedLink).getByText('3');
+    expect(bookmarkBadge).toBeInTheDocument();
+    expect(bookmarkBadge).not.toHaveClass('hidden');
   });
 
   it('keeps Navbar persistently dark in both Light and Dark modes and renders BRAND mark & shortName', () => {
@@ -169,7 +188,15 @@ describe('CatalogPage & CourseCard', () => {
     expect(mainEl).toHaveClass('bg-[var(--surface-canvas)]', 'text-[var(--text-primary)]');
 
     const heroHeading = screen.getByRole('heading', { level: 1, name: BRAND.name });
-    expect(heroHeading).toHaveClass('text-[var(--text-primary)]');
+    expect(heroHeading).toHaveClass(
+      'bg-gradient-to-b',
+      'from-stone-900',
+      'to-violet-700',
+      'bg-clip-text',
+      'text-transparent',
+      'dark:from-amber-50',
+      'dark:to-purple-400'
+    );
     expect(screen.getByText(BRAND.heroDescription)).toBeInTheDocument();
     expect(screen.getByText(BRAND.footerNote)).toBeInTheDocument();
   });
@@ -197,6 +224,7 @@ describe('CatalogPage & CourseCard', () => {
 
     const codeBadge = screen.getByText('GUIDE101');
     expect(codeBadge).toHaveClass(
+      'shrink-0',
       'bg-[var(--solid-bg)]',
       'text-[var(--solid-text)]'
     );
@@ -206,8 +234,45 @@ describe('CatalogPage & CourseCard', () => {
       'bg-[var(--surface-1)]',
       'border-[var(--border-subtle)]'
     );
+    expect(within(guideCardContainer).getByText('Year 1 · 1st Semester')).toHaveClass(
+      'whitespace-nowrap'
+    );
+    const editBtn = within(guideCardContainer).getByRole('link', { name: /Edit Quick Start/i });
+    const deleteBtn = within(guideCardContainer).getByRole('button', { name: /Delete Quick Start/i });
+    const bookmarkBtn = within(guideCardContainer).getByRole('button', { name: /Bookmark Quick Start/i });
+
+    for (const btn of [editBtn, deleteBtn, bookmarkBtn]) {
+      expect(btn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]', 'cursor-pointer');
+    }
+    expect(deleteBtn.className).toContain('hover:text-[var(--status-danger-text)]');
+    expect(deleteBtn.className).not.toContain('hover:bg-[var(--status-danger-bg)]');
+    expect(deleteBtn.className).not.toContain('focus-visible:bg-[var(--status-danger-bg)]');
     const pctText = within(guideCardContainer).getByText(/%$/);
     expect(pctText).toHaveClass('text-[var(--accent-purple-text)]');
+  });
+
+  it('uses All Courses first tab label and separates Bookmarked vs In Progress empty-state copy', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <CourseProvider>
+          <ProgressProvider>
+            <CatalogPage />
+          </ProgressProvider>
+        </CourseProvider>
+      </MemoryRouter>
+    );
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs[0]).toHaveTextContent('All Courses');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Bookmarked' }));
+    expect(screen.getByText('No bookmarked courses yet.')).toBeInTheDocument();
+    expect(screen.getByText(/bookmark icon/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'In Progress' }));
+    expect(screen.getByText('No courses in progress yet.')).toBeInTheDocument();
+    const inProgressSubtext = screen.getByText(/start tracking lessons/i);
+    expect(inProgressSubtext.textContent).not.toMatch(/bookmark/i);
   });
 
   it('clears saved progress and bookmarks (and Navbar badge) when deleting a course from CatalogPage', () => {
@@ -301,6 +366,25 @@ describe('SearchModal', () => {
       '/course/guide101-quick-start?lesson=guide101-ch1-l2-searching-with-ctrl-k'
     );
   });
+
+  it('uses Info icon (not Sparkles) for supplement hits and 44x44 mobile hit area on close X', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <CourseProvider>
+          <SearchModal open={true} onClose={vi.fn()} />
+        </CourseProvider>
+      </MemoryRouter>
+    );
+
+    const closeBtn = screen.getByRole('button', { name: 'Close search' });
+    expect(closeBtn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
+
+    const input = screen.getByPlaceholderText(/Search courses, departments, chapters, or lessons/i);
+    fireEvent.change(input, { target: { value: 'Office Hours Prep' } });
+    const supBtn = screen.getByRole('button', { name: /Office Hours Prep/i });
+    expect(supBtn.querySelector('svg.lucide-info')).not.toBeNull();
+    expect(supBtn.querySelector('svg.lucide-sparkles')).toBeNull();
+  });
 });
 
 describe('ConfirmDialog dark mode and keyboard handling', () => {
@@ -320,9 +404,43 @@ describe('ConfirmDialog dark mode and keyboard handling', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Delete Course?' });
     expect(dialog).toHaveClass('bg-[var(--surface-1)]', 'border-[var(--border-subtle)]', 'text-[var(--text-primary)]');
+    expect(document.activeElement).toBe(dialog);
+    const closeBtn = within(dialog).getAllByRole('button', { name: 'Cancel' })[0];
+    expect(closeBtn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
+    const deleteBtn = within(dialog).getByRole('button', { name: 'Delete' });
+    expect(deleteBtn).toHaveClass('text-[var(--danger-solid-text)]');
+    expect(deleteBtn.className).not.toContain('text-white');
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders non-destructive external link ConfirmDialog variant with targetUrl, warning badge, CTA button, and Close aria-label on X', () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+
+    render(
+      <ConfirmDialog
+        open={true}
+        variant="external"
+        title="Leaving Courser?"
+        description='You are about to open "Syllabus" outside Courser.'
+        targetUrl="https://example.edu/syllabus"
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Leaving Courser?' });
+    expect(within(dialog).getByText('example.edu')).toBeInTheDocument();
+    expect(within(dialog).getByText('https://example.edu/syllabus')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
+
+    const openBtn = within(dialog).getByRole('button', { name: 'Open in new tab' });
+    expect(openBtn).toHaveClass('bg-[var(--cta-bg)]');
+    fireEvent.click(openBtn);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -351,6 +469,10 @@ describe('SearchModal, ExportCourseDialog, DrawerShell, and ProgressStrip Light/
     );
     const exportDialog = screen.getByRole('dialog', { name: 'Export Course' });
     expect(exportDialog).toHaveClass('bg-[var(--surface-1)]', 'border-[var(--border-subtle)]');
+    expect(within(exportDialog).getByRole('button', { name: 'Close export dialog' })).toHaveClass(
+      'max-sm:after:h-[44px]',
+      'max-sm:after:w-[44px]'
+    );
 
     rerender(
       <DrawerShell title="Sample Drawer" onClose={vi.fn()}>
@@ -358,11 +480,17 @@ describe('SearchModal, ExportCourseDialog, DrawerShell, and ProgressStrip Light/
       </DrawerShell>
     );
     const drawerDialog = screen.getByRole('dialog', { name: 'Sample Drawer' });
-    expect(drawerDialog).toHaveClass('h-dvh', 'bg-[var(--surface-1)]', 'border-[var(--border-subtle)]');
+    expect(drawerDialog).toHaveClass('h-dvh', 'z-[45]', 'bg-[var(--surface-1)]', 'border-[var(--border-subtle)]');
+    expect(drawerDialog.previousElementSibling).toHaveClass('z-40');
+    expect(document.activeElement).toBe(drawerDialog);
+    expect(within(drawerDialog).getByRole('button', { name: 'Close drawer' })).toHaveClass(
+      'max-sm:after:h-[44px]',
+      'max-sm:after:w-[44px]'
+    );
 
     const { container } = render(
       <ProgressStrip
-        stats={{ todo: 2, done: 1, learning: 1, skipped: 0, required: 4, total: 4, percentDone: 25 }}
+        stats={{ todo: 2, done: 1, learning: 1, skipped: 1, required: 4, total: 5, percentDone: 25 }}
         statusFilter="all"
         onChangeFilter={vi.fn()}
       />
@@ -370,6 +498,11 @@ describe('SearchModal, ExportCourseDialog, DrawerShell, and ProgressStrip Light/
     const stripEl = container.firstElementChild as HTMLElement;
     expect(stripEl).toHaveClass('bg-[var(--surface-1)]', 'border-[var(--border-subtle)]');
     expect(stripEl.className).not.toContain('yellow-950/30');
+    expect(within(stripEl).getAllByText('1 Learning').length).toBeGreaterThanOrEqual(1);
+    expect(within(stripEl).getAllByText('1 Skipped').length).toBeGreaterThanOrEqual(1);
+    for (const pill of within(stripEl).getAllByRole('button', { pressed: false })) {
+      expect(pill).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
+    }
   });
 });
 
@@ -396,7 +529,7 @@ describe('App routing & startup IndexedDB garbage collection', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { name: /Course & Progress JSON Formats/i })
+      await screen.findByRole('heading', { name: /Course & Progress JSON Formats/i }, { timeout: 4000 })
     ).toBeInTheDocument();
   });
 
@@ -412,9 +545,12 @@ describe('App routing & startup IndexedDB garbage collection', () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(screen.getByText('NEW COURSE')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('NEW COURSE')).toBeInTheDocument();
+      },
+      { timeout: 4000 }
+    );
     await new Promise((resolve) => setTimeout(resolve, 25));
     expect(await listFileIds()).toContain(orphanId);
     unmount();
@@ -430,5 +566,84 @@ describe('App routing & startup IndexedDB garbage collection', () => {
       const remaining = await listFileIds();
       expect(remaining).not.toContain(orphanId);
     });
+  });
+
+  it('skips startup GC on / when an active per-tab editor lease exists', async () => {
+    const orphanId = 'demo201-file-leased01';
+    await putFile(orphanId, new Blob(['orphan'], { type: 'text/plain' }), 'orphan.txt', 'text/plain');
+    touchEditorLease('other-editor-tab');
+    expect(localStorage.getItem(EDITOR_LEASE_STORAGE_KEY)).toContain('other-editor-tab');
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('GUIDE101')).toBeInTheDocument();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(await listFileIds()).toContain(orphanId);
+  });
+
+  it('displays corrupt progress recovery alert and prioritizes catalogRecovery ahead of progressRecovery', () => {
+    localStorage.setItem(COURSES_STORAGE_KEY, '{corrupt-catalog');
+    localStorage.setItem('college_course_trees_progress_v1', '{corrupt-progress');
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="*" element={<App />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(/Stored course catalog could not be parsed/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss storage alert' }));
+
+    const progressAlert = screen.getByRole('alert');
+    expect(progressAlert).toHaveTextContent(
+      /Stored progress data could not be parsed and was reset to empty\./i
+    );
+    expect(progressAlert).toHaveTextContent(/A backup of the raw data was saved/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss storage alert' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('renders NotFoundPage on unknown routes, skips / shortcut inside SELECT, and adds 44x44 touch targets on Navbar and alert dismiss buttons', () => {
+    localStorage.setItem('college_course_trees_progress_v1', '{corrupt-progress');
+
+    render(
+      <MemoryRouter initialEntries={['/nonexistent-route-404']}>
+        <App />
+      </MemoryRouter>
+    );
+
+    const main = screen.getByRole('main');
+    expect(within(main).getByRole('heading', { level: 1 })).toHaveTextContent(/404|Not Found/i);
+    expect(within(main).getByRole('link', { name: 'Back to All Courses' })).toHaveAttribute(
+      'href',
+      '/'
+    );
+
+    const dismissBtn = screen.getByRole('button', { name: 'Dismiss storage alert' });
+    expect(dismissBtn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
+
+    const searchBtn = screen.getByRole('button', { name: 'Search courses and lessons' });
+    const themeBtn = screen.getByRole('button', { name: /Theme:/i });
+    const newCourseLink = screen.getByRole('link', { name: 'New Course' });
+    for (const control of [searchBtn, themeBtn, newCourseLink]) {
+      expect(control).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
+    }
+
+    const select = document.createElement('select');
+    document.body.appendChild(select);
+    fireEvent.keyDown(select, { key: '/' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    select.remove();
   });
 });

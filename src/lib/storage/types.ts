@@ -1,7 +1,30 @@
 import { z } from 'zod';
-import { LessonStatusSchema, type CourseTree } from '@/types/course';
+import {
+  LessonStatusSchema,
+  isReservedPrototypeKey,
+  type CourseTree,
+} from '@/types/course';
 
 export const PROGRESS_STORAGE_KEY = 'college_course_trees_progress_v1';
+
+export type StorageLike = Pick<Storage, 'getItem' | 'setItem'> &
+  Partial<Pick<Storage, 'removeItem'>>;
+
+function hasNoPrototypeKeys(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return true;
+  }
+  return !Object.keys(value).some((key) => isReservedPrototypeKey(key));
+}
+
+function safeRecord<V extends z.ZodTypeAny>(valueSchema: V) {
+  return z
+    .unknown()
+    .refine(hasNoPrototypeKeys, {
+      message: 'Reserved prototype key is not allowed.',
+    })
+    .pipe(z.record(z.string(), valueSchema));
+}
 
 export const AssessmentScoreRecordSchema = z.object({
   bestScorePercent: z.number().min(0).max(100),
@@ -14,11 +37,13 @@ export type AssessmentScoreRecord = z.infer<typeof AssessmentScoreRecordSchema>;
 
 export const ProgressStateSchema = z.object({
   version: z.literal(1),
-  statuses: z.record(z.string(), z.record(z.string(), LessonStatusSchema)),
-  bookmarks: z.array(z.string()),
-  assessmentScores: z
-    .record(z.string(), z.record(z.string(), AssessmentScoreRecordSchema))
-    .optional(),
+  statuses: safeRecord(safeRecord(LessonStatusSchema)),
+  bookmarks: z.array(
+    z.string().refine((s) => !isReservedPrototypeKey(s), {
+      message: 'Reserved prototype key is not allowed.',
+    })
+  ),
+  assessmentScores: safeRecord(safeRecord(AssessmentScoreRecordSchema)).optional(),
 });
 
 export type ProgressState = z.infer<typeof ProgressStateSchema>;
@@ -41,6 +66,20 @@ export interface CatalogLoadResult {
   /** Number of stored courses that failed validation and were dropped. */
   droppedCount: number;
   /** True when the raw stored string was copied to the corrupt-backup key. */
+  backedUp: boolean;
+}
+
+export type ProgressLoadStatus = 'ok' | 'missing' | 'corrupt';
+
+export interface ProgressLoadResult {
+  state: ProgressState;
+  status: ProgressLoadStatus;
+  /** True when the raw stored string was copied to the corrupt-backup key. */
+  backedUp: boolean;
+}
+
+export interface ProgressRecovery {
+  status: 'corrupt';
   backedUp: boolean;
 }
 
@@ -81,6 +120,8 @@ export interface UserRoadmapRepository {
  */
 export interface ProgressRepository {
   loadProgress(): ProgressState;
+  /** Like loadProgress but reports missing vs. corrupt backup status. */
+  loadProgressDetailed(): ProgressLoadResult;
   saveProgress(state: ProgressState): PersistResult;
   clearProgress(): void;
 }

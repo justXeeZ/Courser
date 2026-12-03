@@ -283,7 +283,10 @@ describe('MaterialViewerModal', () => {
     );
 
     expect(await screen.findByText('3 lines')).toBeInTheDocument();
-    expect(screen.getByText('def hello():')).toBeInTheDocument();
+    expect(
+      screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'def hello():')
+    ).toBeInTheDocument();
+    expect(screen.getByText('def').className).toContain('text-[var(--syntax-keyword)]');
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
@@ -465,7 +468,7 @@ describe('MaterialViewerModal', () => {
     const openLinks = screen.getAllByRole('link', { name: /Open in new tab/i });
     expect(openLinks[0]).toHaveAttribute('rel', 'noopener noreferrer');
 
-    // General external webpage renders inside a sandboxed iframe with visible fallback notice
+    // General external webpage no longer renders inside an iframe (R2)
     rerender(
       <MaterialViewerModal
         isOpen
@@ -477,18 +480,9 @@ describe('MaterialViewerModal', () => {
         onClose={vi.fn()}
       />
     );
-    const extIframe = document.querySelector('iframe');
-    expect(extIframe).not.toBeNull();
-    expect(extIframe).toHaveAttribute('src', 'https://www.notion.so/course-notes-123');
-    expect(extIframe).toHaveAttribute(
-      'sandbox',
-      'allow-scripts allow-forms allow-popups'
-    );
-    expect(extIframe).toHaveAttribute('referrerpolicy', 'no-referrer');
-    expect(screen.queryByTestId('external-embed-fallback-banner')).not.toBeInTheDocument();
-    expect(screen.getByTestId('external-embed-header-warning')).toHaveTextContent(
-      /Some websites block embedding/i
-    );
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(screen.queryByTestId('external-embed-header-warning')).not.toBeInTheDocument();
+    expect(screen.getByText(/cannot be embedded directly/i)).toBeInTheDocument();
 
     // Unsafe javascript: URL
     rerender(
@@ -505,5 +499,361 @@ describe('MaterialViewerModal', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/Unsafe or unsupported URL/i);
     expect(document.querySelector('a')).toBeNull();
     expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('hardens PDF iframes with sandbox="allow-downloads", forces application/pdf MIME, sets referrerPolicy on images, restricts allow= on Drive/OneDrive, and blocks .xml/.mhtml/image/svg inline', async () => {
+    const createdBlobs: Blob[] = [];
+    createObjectURLSpy.mockImplementation((obj: Blob | MediaSource) => {
+      if (obj instanceof Blob) createdBlobs.push(obj);
+      return `blob:hardened-${createdBlobs.length}`;
+    });
+
+    // 1. Uploaded PDF stored with text/html MIME is forced to application/pdf and rendered with sandbox="allow-downloads"
+    await fileStore.putFile(
+      'cs101-file-pdfhard1',
+      new Blob(['%PDF-1.4'], { type: 'text/html' }),
+      'handout.pdf',
+      'application/pdf'
+    );
+
+    const { rerender } = render(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'Hardened PDF',
+          kind: 'document',
+          file: {
+            id: 'cs101-file-pdfhard1',
+            name: 'handout.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 8,
+          },
+        }}
+        onClose={vi.fn()}
+      />
+    );
+
+    const blobPdfIframe = await screen.findByTitle('Hardened PDF');
+    expect(blobPdfIframe).toHaveAttribute('sandbox', 'allow-downloads');
+    expect(createdBlobs.some((b) => b.type === 'application/pdf')).toBe(true);
+    expect(screen.getAllByRole('link', { name: /Open in new tab/i })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Download/i })).toHaveLength(1);
+
+    // 2. External direct-pdf has sandbox="allow-downloads" and referrerPolicy="no-referrer"
+    rerender(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'External PDF',
+          kind: 'slides',
+          url: 'https://example.com/slides.pdf',
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    const directPdfIframe = screen.getByTitle('External PDF');
+    expect(directPdfIframe).toHaveAttribute('sandbox', 'allow-downloads');
+    expect(directPdfIframe).toHaveAttribute('referrerpolicy', 'no-referrer');
+
+    // 3. Direct external image uses referrerPolicy="no-referrer"
+    rerender(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'Diagram Image',
+          kind: 'document',
+          url: 'https://example.com/diagram.png',
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    const extImg = screen.getByAltText('Diagram Image');
+    expect(extImg).toHaveAttribute('referrerpolicy', 'no-referrer');
+
+    // 4. YouTube retains allow= & allowFullScreen; Google Drive preview omits allow= & allowFullScreen
+    rerender(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'YT Lecture',
+          kind: 'video',
+          url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    const ytFrame = screen.getByTitle('YT Lecture');
+    expect(ytFrame.getAttribute('allow')).toContain('autoplay');
+    expect(ytFrame).toHaveAttribute('allowfullscreen');
+
+    rerender(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'Drive Doc',
+          kind: 'document',
+          url: 'https://drive.google.com/file/d/abc123XYZ/view',
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    const driveFrame = screen.getByTitle('Drive Doc');
+    expect(driveFrame).not.toHaveAttribute('allow');
+    expect(driveFrame).not.toHaveAttribute('allowfullscreen');
+
+    // 5. XML / image/svg stored files fall back to download-only
+    await fileStore.putFile(
+      'cs101-file-xmlhard1',
+      new Blob(['<xml/>'], { type: 'application/xml' }),
+      'feed.xml',
+      'application/xml'
+    );
+    rerender(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'XML Feed',
+          kind: 'document',
+          file: {
+            id: 'cs101-file-xmlhard1',
+            name: 'feed.xml',
+            mimeType: 'application/xml',
+            sizeBytes: 6,
+          },
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    expect(await screen.findByText(/In-app preview is not available for this file format/i)).toBeInTheDocument();
+  });
+
+  it('focuses dialog container on open, exits CSS fullscreen before closing on Escape, and renders exact External Link copy', () => {
+    const onClose = vi.fn();
+    render(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'External Site',
+          kind: 'document',
+          url: 'https://example.com/article',
+        }}
+        onClose={onClose}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'External Site' });
+    expect(dialog).toHaveFocus();
+    expect(
+      screen.getByText('This External Link cannot be embedded directly inside the app.')
+    ).toBeInTheDocument();
+
+    // Compact header buttons carry 44px mobile touch targets
+    expect(screen.getByRole('button', { name: 'Enter fullscreen' }).className).toContain(
+      'max-sm:after:h-[44px]'
+    );
+    expect(screen.getByRole('button', { name: 'Close viewer' }).className).toContain(
+      'max-sm:after:h-[44px]'
+    );
+    expect(screen.getAllByRole('link', { name: 'Open in new tab' })[0].className).toContain(
+      'max-sm:after:h-[44px]'
+    );
+
+    // Enter CSS fullscreen -> first Escape exits fullscreen, second Escape closes modal
+    fireEvent.click(screen.getByRole('button', { name: 'Enter fullscreen' }));
+    expect(dialog.className).toContain('!rounded-none');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Enter fullscreen' })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores video shortcuts in select/contentEditable targets, preserves bg-black on video & embeds, and uses info/purple CSS tokens', async () => {
+    const videoBytes = new Uint8Array([0, 0, 0, 20, 102, 116, 121, 112]);
+    await fileStore.putFile(
+      'cs101-file-vid-tokens',
+      new Blob([videoBytes], { type: 'video/mp4' }),
+      'clip.mp4',
+      'video/mp4'
+    );
+
+    const { rerender } = render(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'Video Clip',
+          kind: 'video',
+          file: {
+            id: 'cs101-file-vid-tokens',
+            name: 'clip.mp4',
+            mimeType: 'video/mp4',
+            sizeBytes: videoBytes.byteLength,
+          },
+        }}
+        onClose={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(document.querySelector('video')).not.toBeNull();
+    });
+    const video = document.querySelector('video') as HTMLVideoElement;
+    expect(video.className).toContain('bg-black');
+
+    const playSpy = vi.spyOn(video, 'play').mockResolvedValue(undefined);
+    const select = document.createElement('select');
+    const editable = document.createElement('div');
+    editable.contentEditable = 'true';
+    document.body.append(select, editable);
+
+    fireEvent.keyDown(select, { key: ' ' });
+    fireEvent.keyDown(editable, { key: 'ArrowRight' });
+    expect(playSpy).not.toHaveBeenCalled();
+    expect(video.currentTime).toBe(0);
+    select.remove();
+    editable.remove();
+
+    // Audio circle uses --accent-purple-* tokens
+    const audioBytes = new Uint8Array([1, 2, 3, 4]);
+    await fileStore.putFile(
+      'cs101-file-aud-tokens',
+      new Blob([audioBytes], { type: 'audio/mpeg' }),
+      'track.mp3',
+      'audio/mpeg'
+    );
+    rerender(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'Audio Track',
+          kind: 'video',
+          file: {
+            id: 'cs101-file-aud-tokens',
+            name: 'track.mp3',
+            mimeType: 'audio/mpeg',
+            sizeBytes: audioBytes.byteLength,
+          },
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    await waitFor(() => {
+      expect(document.querySelector('audio')).not.toBeNull();
+    });
+    expect(document.querySelector('.bg-\\[var\\(--accent-purple-soft-bg\\)\\]')).not.toBeNull();
+
+    // Text viewer resets Copied state on resource change and uses --status-info-* on active Wrap
+    const textBlobA = new Blob(['line 1'], { type: 'text/plain' });
+    const textBlobB = new Blob(['line 2'], { type: 'text/plain' });
+    await fileStore.putFile('cs101-file-txt-a', textBlobA, 'a.txt', 'text/plain');
+    await fileStore.putFile('cs101-file-txt-b', textBlobB, 'b.txt', 'text/plain');
+
+    rerender(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'Text A',
+          kind: 'document',
+          file: {
+            id: 'cs101-file-txt-a',
+            name: 'a.txt',
+            mimeType: 'text/plain',
+            sizeBytes: textBlobA.size,
+          },
+        }}
+        onClose={vi.fn()}
+      />
+    );
+
+    const wrapBtn = await screen.findByRole('button', { name: 'Wrap' });
+    expect(wrapBtn.className).toContain('!bg-[var(--status-info-bg)]');
+    expect(wrapBtn.className).toContain('!border-[var(--status-info-border)]');
+    expect(wrapBtn.className).toContain('!text-[var(--status-info-text)]');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    });
+
+    rerender(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'Text B',
+          kind: 'document',
+          file: {
+            id: 'cs101-file-txt-b',
+            name: 'b.txt',
+            mimeType: 'text/plain',
+            sizeBytes: textBlobB.size,
+          },
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    await screen.findByText('line 2');
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+
+    // YouTube embed preserves bg-black letterbox
+    rerender(
+      <MaterialViewerModal
+        isOpen
+        resource={{
+          title: 'YouTube Video',
+          kind: 'video',
+          url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByTitle('YouTube Video').className).toContain('bg-black');
+  });
+
+  it('exits native fullscreen on Escape without calling onClose when document.fullscreenElement is non-null', () => {
+    const onClose = vi.fn();
+    const origFullscreenDescriptor = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
+    const origExitFullscreen = document.exitFullscreen;
+    const exitFullscreenMock = vi.fn().mockResolvedValue(undefined);
+
+    const videoPlaceholder = document.createElement('div');
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => videoPlaceholder,
+    });
+    Object.defineProperty(document, 'exitFullscreen', {
+      configurable: true,
+      writable: true,
+      value: exitFullscreenMock,
+    });
+
+    try {
+      render(
+        <MaterialViewerModal
+          isOpen
+          resource={{
+            title: 'Fullscreen Video',
+            kind: 'video',
+            url: 'https://example.com/lecture.mp4',
+          }}
+          onClose={onClose}
+        />
+      );
+
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(exitFullscreenMock).toHaveBeenCalledTimes(1);
+      expect(onClose).not.toHaveBeenCalled();
+    } finally {
+      if (origFullscreenDescriptor) {
+        Object.defineProperty(document, 'fullscreenElement', origFullscreenDescriptor);
+      } else {
+        Reflect.deleteProperty(document, 'fullscreenElement');
+      }
+      Object.defineProperty(document, 'exitFullscreen', {
+        configurable: true,
+        writable: true,
+        value: origExitFullscreen,
+      });
+    }
   });
 });

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { AssessmentBuilderModal } from '@/components/assessment/AssessmentBuilderModal';
 import { ASSESSMENT_EXPORT_FORMAT, ASSESSMENT_EXPORT_VERSION } from '@/lib/assessmentExchange';
 import { deleteFile, listFileIds } from '@/lib/fileStore';
+import { MAX_IMPORT_FILE_BYTES } from '@/lib/materialValidation';
 import type { AssessmentData } from '@/types/course';
 
 describe('AssessmentBuilderModal', () => {
@@ -101,7 +102,10 @@ describe('AssessmentBuilderModal', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(dialog).toBeInTheDocument();
-    expect(dialog.className).toContain('dark:bg-[#121926]');
+    expect(dialog.className).toContain('bg-[var(--surface-1)]');
+    expect(dialog.className).toContain('h-[92dvh]');
+    expect(dialog.className).toContain('sm:h-[min(90dvh,780px)]');
+    expect(dialog).toHaveFocus();
     expect(screen.getByLabelText('Assessment title')).toHaveValue('Homework 1');
     expect(screen.getByLabelText('Assessment mode')).toHaveValue('assignment');
     expect(screen.getByLabelText('Time limit (minutes)')).toHaveValue(25);
@@ -348,5 +352,155 @@ describe('AssessmentBuilderModal', () => {
       suggestedKind: 'assignment',
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects > 50 MB assessment JSON files before reading on file input', async () => {
+    render(
+      <AssessmentBuilderModal
+        isOpen
+        courseCode="CS301"
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Import JSON/i }));
+    const fileInput = screen.getByLabelText('Import assessment JSON file');
+
+    const oversizedFile = new File(['{}'], 'huge.assessment.json', { type: 'application/json' });
+    Object.defineProperty(oversizedFile, 'size', { value: MAX_IMPORT_FILE_BYTES + 1 });
+    const textSpy = vi.fn().mockResolvedValue('{}');
+    Object.defineProperty(oversizedFile, 'text', { value: textSpy });
+
+    fireEvent.change(fileInput, { target: { files: [oversizedFile] } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/50 MB/i);
+    });
+    expect(textSpy).not.toHaveBeenCalled();
+  });
+
+  it('sets referrerPolicy="no-referrer" on external imageUrl, shows non-blocking http:// mixed-content warning, and rejects image/svg upload', async () => {
+    render(
+      <AssessmentBuilderModal
+        isOpen
+        courseCode="CS301"
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+
+    const urlInput = screen.getByLabelText('Question image URL');
+    fireEvent.change(urlInput, { target: { value: 'http://example.com/diagram.png' } });
+
+    const img = screen.getByAltText('Question header');
+    expect(img).toHaveAttribute('referrerpolicy', 'no-referrer');
+    expect(screen.getByRole('status')).toHaveTextContent(/insecure http:\/\//i);
+
+    const uploadInput = screen.getByLabelText('Upload question image');
+    const svgSpoof = new File(['<svg/>'], 'diagram.png', { type: 'image/svg' });
+    fireEvent.change(uploadInput, { target: { files: [svgSpoof] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/blocked/i);
+  });
+
+  it('does not close on backdrop click, closes inline import panel before modal on Escape, and applies 44px mobile hit target on banner dismiss', async () => {
+    const onClose = vi.fn();
+    render(
+      <AssessmentBuilderModal
+        isOpen
+        courseCode="CS301"
+        onSave={vi.fn()}
+        onClose={onClose}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveFocus();
+
+    // Backdrop click does NOT close AssessmentBuilderModal (closeOnBackdropClick={false})
+    fireEvent.click(dialog.parentElement!);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Open import panel -> first Escape closes import panel, second Escape closes modal
+    fireEvent.click(screen.getByRole('button', { name: /Import JSON/i }));
+    expect(screen.getByLabelText('Paste assessment JSON')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByLabelText('Paste assessment JSON')).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Trigger statusBanner via import and verify 44px mobile hit target on Dismiss notice
+    fireEvent.click(screen.getByRole('button', { name: /Import JSON/i }));
+    fireEvent.change(screen.getByLabelText('Paste assessment JSON'), {
+      target: {
+        value: JSON.stringify({
+          mode: 'exam',
+          questions: [
+            {
+              id: 'q1',
+              type: 'true-false',
+              header: { text: 'Valid question' },
+              correctIndices: [0],
+            },
+          ],
+        }),
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply Import' }));
+    const dismissBtn = await screen.findByRole('button', { name: 'Dismiss notice' });
+    expect(dismissBtn.className).toContain('max-sm:after:h-[44px]');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('resets draftTitle and edited question state back to initialTitle when closed and reopened', () => {
+    const onSave = vi.fn();
+    const onClose = vi.fn();
+
+    const { rerender } = render(
+      <AssessmentBuilderModal
+        isOpen
+        initialTitle="Original Title"
+        initialKind="exam"
+        courseCode="CS101"
+        onSave={onSave}
+        onClose={onClose}
+      />
+    );
+
+    expect(screen.getByLabelText('Assessment title')).toHaveValue('Original Title');
+    fireEvent.change(screen.getByLabelText('Assessment title'), {
+      target: { value: 'Edited Title' },
+    });
+    fireEvent.change(screen.getByLabelText('Question text'), {
+      target: { value: 'Edited prompt' },
+    });
+    expect(screen.getByLabelText('Assessment title')).toHaveValue('Edited Title');
+
+    rerender(
+      <AssessmentBuilderModal
+        isOpen={false}
+        initialTitle="Original Title"
+        initialKind="exam"
+        courseCode="CS101"
+        onSave={onSave}
+        onClose={onClose}
+      />
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    rerender(
+      <AssessmentBuilderModal
+        isOpen
+        initialTitle="Original Title"
+        initialKind="exam"
+        courseCode="CS101"
+        onSave={onSave}
+        onClose={onClose}
+      />
+    );
+
+    expect(screen.getByLabelText('Assessment title')).toHaveValue('Original Title');
+    expect(screen.getByLabelText('Question text')).toHaveValue('');
   });
 });

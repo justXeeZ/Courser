@@ -2,9 +2,23 @@ import {
   deriveFileId,
   rekeyCourseContentIdsWithMap,
   validateRawCourseReferences,
+  type RekeyableChapter,
+  type RekeyableCourse,
+  type RekeyableSpineSupplement,
 } from '@/lib/courseIds';
-import { collectReferencedFileIds, getFile, putFile } from '@/lib/fileStore';
-import { extractExtension, validateMaterialFile } from '@/lib/materialValidation';
+import {
+  buildZipAttachmentPath,
+  createCourseZipBlob,
+  isSafeZipAttachmentPath,
+  openCourseZipArchive,
+  type ZipAttachmentInput,
+} from '@/lib/courseZip';
+import { collectReferencedFileIds, deleteFile, getFile, putFile } from '@/lib/fileStore';
+import {
+  MAX_IMPORT_FILE_BYTES,
+  isAllowedRasterImage,
+  validateMaterialFile,
+} from '@/lib/materialValidation';
 import {
   CourseTreeSchema,
   type AssessmentQuestion,
@@ -14,24 +28,14 @@ import {
 } from '@/types/course';
 
 export const COURSE_EXPORT_FORMAT = 'college-course-tree' as const;
-export const COURSE_EXPORT_VERSION = 1 as const;
-
-const IMAGE_EXTENSIONS = new Set([
-  '.png',
-  '.jpg',
-  '.jpeg',
-  '.webp',
-  '.gif',
-  '.bmp',
-  '.avif',
-]);
+export const COURSE_EXPORT_VERSION = 2 as const;
 
 export interface CourseAttachment {
   id: string;
   name: string;
   mimeType: string;
   sizeBytes: number;
-  dataBase64: string;
+  path: string;
 }
 
 export interface CourseExportEnvelope {
@@ -42,87 +46,101 @@ export interface CourseExportEnvelope {
   attachments?: CourseAttachment[];
 }
 
-const BASE64_CHUNK_SIZE = 0x8000;
+export type CourseExportPackage =
+  | { kind: 'json'; filename: string; blob: Blob; attachmentCount: number }
+  | { kind: 'zip'; filename: string; blob: Blob; attachmentCount: number };
 
-export function uint8ArrayToBase64(bytes: Uint8Array): string {
-  const chunks: string[] = [];
-  for (let i = 0; i < bytes.length; i += BASE64_CHUNK_SIZE) {
-    const slice = bytes.subarray(i, i + BASE64_CHUNK_SIZE);
-    let binary = '';
-    for (let j = 0; j < slice.length; j += 1) {
-      binary += String.fromCharCode(slice[j]);
-    }
-    chunks.push(binary);
-  }
-  return btoa(chunks.join(''));
-}
-
-export function base64ToUint8Array(base64: string): Uint8Array {
-  const cleaned = base64.replace(/\s+/g, '');
-  const binary = atob(cleaned);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-async function blobToUint8Array(blob: Blob): Promise<Uint8Array> {
-  if (typeof blob.arrayBuffer === 'function') {
-    return new Uint8Array(await blob.arrayBuffer());
-  }
-  if (typeof FileReader !== 'undefined') {
-    return new Promise<Uint8Array>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
-      reader.onerror = () => reject(reader.error ?? new Error('Failed to read Blob.'));
-      reader.readAsArrayBuffer(blob);
-    });
-  }
-  return new Uint8Array(await new Response(blob).arrayBuffer());
-}
-
-export async function buildCourseExport(
+function buildCourseEnvelopeJson(
   course: CourseTree,
-  options: { includeFiles: boolean }
-): Promise<string> {
-  let attachments: CourseAttachment[] | undefined;
-
-  if (options.includeFiles) {
-    const referencedIds = collectReferencedFileIds([course]);
-    const collected: CourseAttachment[] = [];
-
-    for (const fileId of referencedIds) {
-      const record = await getFile(fileId);
-      if (!record) continue;
-      const bytes = await blobToUint8Array(record.blob);
-      collected.push({
-        id: record.id,
-        name: record.name,
-        mimeType: record.mimeType,
-        sizeBytes: record.sizeBytes,
-        dataBase64: uint8ArrayToBase64(bytes),
-      });
-    }
-
-    if (collected.length > 0) {
-      attachments = collected;
-    }
-  }
-
+  attachments?: CourseAttachment[]
+): string {
   const envelope: CourseExportEnvelope = {
     format: COURSE_EXPORT_FORMAT,
     version: COURSE_EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
     course,
-    ...(attachments ? { attachments } : {}),
+    ...(attachments && attachments.length > 0 ? { attachments } : {}),
   };
-
   return JSON.stringify(envelope, null, 2);
+}
+
+export function buildCourseJsonExport(course: CourseTree): string {
+  return buildCourseEnvelopeJson(course);
+}
+
+export async function buildCoursePackageExport(
+  course: CourseTree,
+  options?: { includeFiles?: boolean }
+): Promise<CourseExportPackage> {
+  const includeFiles = options?.includeFiles !== false;
+
+  if (includeFiles) {
+    const referencedIds = collectReferencedFileIds([course]);
+    const attachments: CourseAttachment[] = [];
+    const zipInputs: ZipAttachmentInput[] = [];
+
+    for (const fileId of referencedIds) {
+      const record = await getFile(fileId);
+      if (!record) continue;
+      const path = buildZipAttachmentPath(record.id, record.name);
+      attachments.push({
+        id: record.id,
+        name: record.name,
+        mimeType: record.mimeType,
+        sizeBytes: record.sizeBytes,
+        path,
+      });
+      zipInputs.push({ path, blob: record.blob });
+    }
+
+    if (attachments.length > 0) {
+      const courseJsonText = buildCourseEnvelopeJson(course, attachments);
+      const zipBlob = await createCourseZipBlob(courseJsonText, zipInputs);
+      return {
+        kind: 'zip',
+        filename: `${course.slug}.course.zip`,
+        blob: zipBlob,
+        attachmentCount: attachments.length,
+      };
+    }
+  }
+
+  const courseJsonText = buildCourseJsonExport(course);
+  return {
+    kind: 'json',
+    filename: `${course.slug}.course.json`,
+    blob: new Blob([courseJsonText], { type: 'application/json' }),
+    attachmentCount: 0,
+  };
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function prepassSupplementList(
+  rawNodes: unknown,
+  prefix: string
+): unknown {
+  if (!Array.isArray(rawNodes)) return rawNodes;
+  return rawNodes.map((rawNode, nIdx) => {
+    if (!isPlainRecord(rawNode)) return rawNode;
+    const nodeId =
+      typeof rawNode.id === 'string' && rawNode.id.trim().length > 0
+        ? rawNode.id
+        : `${prefix}_s_${nIdx + 1}`;
+    const resources =
+      rawNode.resources === undefined || rawNode.resources === null ? [] : rawNode.resources;
+    const children = Array.isArray(rawNode.children)
+      ? prepassSupplementList(rawNode.children, `${prefix}_s_${nIdx + 1}`)
+      : rawNode.children;
+    return {
+      ...rawNode,
+      id: nodeId,
+      resources,
+      ...(children !== undefined ? { children } : {}),
+    };
+  });
 }
 
 function applyLenientPrepass(rawCourse: Record<string, unknown>): Record<string, unknown> {
@@ -167,13 +185,24 @@ function applyLenientPrepass(rawCourse: Record<string, unknown>): Record<string,
               ? []
               : rawLesson.resources;
 
+          const lessonSupplements = prepassSupplementList(
+            rawLesson.supplements,
+            `__tmp_ch_${cIdx + 1}_l_${lIdx + 1}`
+          );
+
           return {
             ...rawLesson,
             id: lessonId,
             resources: lessonResources,
+            ...(lessonSupplements !== undefined ? { supplements: lessonSupplements } : {}),
           };
         });
       }
+
+      const chapterSupplements = prepassSupplementList(
+        rawChapter.supplements,
+        `__tmp_ch_${cIdx + 1}`
+      );
 
       return {
         ...rawChapter,
@@ -181,74 +210,126 @@ function applyLenientPrepass(rawCourse: Record<string, unknown>): Record<string,
         order,
         resources: chapterResources,
         lessons,
+        ...(chapterSupplements !== undefined ? { supplements: chapterSupplements } : {}),
       };
     });
   }
+
+  const spineSupplements = prepassSupplementList(rawCourse.supplements, '__tmp_spine');
 
   return {
     ...rawCourse,
     department,
     chapters,
+    ...(spineSupplements !== undefined ? { supplements: spineSupplements } : {}),
   };
 }
 
-function canRekeyCourseStructure(candidate: Record<string, unknown>): boolean {
+function isOptionalStringArray(value: unknown): value is string[] | undefined {
+  return (
+    value === undefined ||
+    (Array.isArray(value) && value.every((item) => typeof item === 'string'))
+  );
+}
+
+function canRekeySupplements(rawNodes: unknown): rawNodes is RekeyableSpineSupplement[] | undefined {
+  if (rawNodes === undefined) return true;
+  if (!Array.isArray(rawNodes)) return false;
+  return rawNodes.every(
+    (node): node is RekeyableSpineSupplement =>
+      isPlainRecord(node) &&
+      typeof node.id === 'string' &&
+      typeof node.title === 'string' &&
+      isOptionalStringArray(node.prerequisites) &&
+      canRekeySupplements(node.children)
+  );
+}
+
+function canRekeyLesson(rawLesson: unknown): rawLesson is RekeyableChapter['lessons'][number] {
+  return (
+    isPlainRecord(rawLesson) &&
+    typeof rawLesson.id === 'string' &&
+    typeof rawLesson.title === 'string' &&
+    isOptionalStringArray(rawLesson.prerequisites) &&
+    canRekeySupplements(rawLesson.supplements)
+  );
+}
+
+function canRekeyChapter(rawChapter: unknown): rawChapter is RekeyableChapter {
+  return (
+    isPlainRecord(rawChapter) &&
+    typeof rawChapter.id === 'string' &&
+    typeof rawChapter.title === 'string' &&
+    isOptionalStringArray(rawChapter.prerequisites) &&
+    canRekeySupplements(rawChapter.supplements) &&
+    Array.isArray(rawChapter.lessons) &&
+    rawChapter.lessons.every(canRekeyLesson)
+  );
+}
+
+function canRekeyCourseStructure(
+  candidate: Record<string, unknown>
+): candidate is Record<string, unknown> & RekeyableCourse {
   if (typeof candidate.code !== 'string' || candidate.code.trim().length === 0) {
     return false;
   }
   if (!Array.isArray(candidate.chapters) || candidate.chapters.length === 0) {
     return false;
   }
-  return candidate.chapters.every((chapter) => {
-    if (!isPlainRecord(chapter)) return false;
-    if (typeof chapter.id !== 'string' || typeof chapter.title !== 'string') return false;
-    if (!Array.isArray(chapter.lessons)) return false;
-    return chapter.lessons.every(
-      (lesson) =>
-        isPlainRecord(lesson) &&
-        typeof lesson.id === 'string' &&
-        typeof lesson.title === 'string'
-    );
-  });
+  if (!canRekeySupplements(candidate.supplements)) {
+    return false;
+  }
+  return candidate.chapters.every(canRekeyChapter);
 }
 
-function buildAttachmentMap(
-  rawAttachments: unknown
-): Map<string, CourseAttachment> {
+type AttachmentMapResult =
+  | { ok: true; map: Map<string, CourseAttachment> }
+  | { ok: false; error: string };
+
+function buildAttachmentMap(rawAttachments: unknown): AttachmentMapResult {
   const map = new Map<string, CourseAttachment>();
-  if (!Array.isArray(rawAttachments)) return map;
+  if (!Array.isArray(rawAttachments)) {
+    return { ok: true, map };
+  }
 
   for (const item of rawAttachments) {
     if (!isPlainRecord(item)) continue;
     if (
       typeof item.id === 'string' &&
       item.id.length > 0 &&
-      typeof item.dataBase64 === 'string'
+      typeof item.path === 'string'
     ) {
+      if (!isSafeZipAttachmentPath(item.path)) {
+        return {
+          ok: false,
+          error: `Invalid attachment path "${item.path}": paths must stay inside "files/".`,
+        };
+      }
       map.set(item.id, {
         id: item.id,
         name: typeof item.name === 'string' ? item.name : 'attachment',
         mimeType: typeof item.mimeType === 'string' ? item.mimeType : 'application/octet-stream',
         sizeBytes: typeof item.sizeBytes === 'number' ? item.sizeBytes : 0,
-        dataBase64: item.dataBase64,
+        path: item.path,
       });
     }
   }
 
-  return map;
+  return { ok: true, map };
 }
 
 export type CourseImportResult =
   | { ok: true; course: CourseTree; warnings: string[] }
   | { ok: false; error: string };
 
-const MAX_IMPORT_JSON_CHARS = 50 * 1024 * 1024; // 50 MB guard
+type ReadAttachmentBlobFn = (path: string, mimeType: string) => Promise<Blob | null>;
 
-export async function parseCourseImport(
+async function parseCourseEnvelopeAndResolve(
   text: string,
-  existingSlugs: Iterable<string>
+  existingSlugs: Iterable<string>,
+  readAttachmentBlob?: ReadAttachmentBlobFn
 ): Promise<CourseImportResult> {
-  if (text.length > MAX_IMPORT_JSON_CHARS) {
+  if (text.length > MAX_IMPORT_FILE_BYTES) {
     return {
       ok: false,
       error: 'Course JSON exceeds the 50 MB import size limit.',
@@ -301,7 +382,7 @@ export async function parseCourseImport(
 
   const prepassed = applyLenientPrepass(rawCourseInput);
   const candidate = canRekeyCourseStructure(prepassed)
-    ? rekeyCourseContentIdsWithMap(prepassed as unknown as CourseTree).course
+    ? rekeyCourseContentIdsWithMap(prepassed).course
     : prepassed;
 
   const validated = CourseTreeSchema.safeParse(candidate);
@@ -332,8 +413,13 @@ export async function parseCourseImport(
   }
 
   // Store attachments and remap file IDs; drop missing file resources with warnings
-  const attachmentMap = buildAttachmentMap(rawAttachments);
+  const attachmentMapResult = buildAttachmentMap(rawAttachments);
+  if (!attachmentMapResult.ok) {
+    return { ok: false, error: attachmentMapResult.error };
+  }
+  const attachmentMap = attachmentMapResult.map;
   const storedRefsByOldId = new Map<string, StoredFileRef>();
+  const createdFileIds: string[] = [];
 
   async function resolveStoredFileRef(
     oldFileRef: StoredFileRef,
@@ -342,13 +428,9 @@ export async function parseCourseImport(
   ): Promise<StoredFileRef | null> {
     const cached = storedRefsByOldId.get(oldFileRef.id);
     if (cached) {
-      if (options?.requireImage) {
-        const cachedExt = extractExtension(cached.name);
-        const cachedMime = cached.mimeType.split(';')[0].trim().toLowerCase();
-        if (!cachedMime.startsWith('image/') && !IMAGE_EXTENSIONS.has(cachedExt)) {
-          warnings.push(`${contextLabel}: attachment is not a supported image.`);
-          return null;
-        }
+      if (options?.requireImage && !isAllowedRasterImage(cached.name, cached.mimeType)) {
+        warnings.push(`${contextLabel}: attachment is not a supported image.`);
+        return null;
       }
       return cached;
     }
@@ -359,11 +441,10 @@ export async function parseCourseImport(
       return null;
     }
 
-    let bytes: Uint8Array;
-    try {
-      bytes = base64ToUint8Array(attachment.dataBase64);
-    } catch {
-      warnings.push(`${contextLabel}: attachment base64 is invalid.`);
+    if (!readAttachmentBlob) {
+      warnings.push(
+        `${contextLabel}: attachment data is missing (import a .course.zip archive to include uploaded files).`
+      );
       return null;
     }
 
@@ -371,9 +452,17 @@ export async function parseCourseImport(
     const mimeType =
       attachment.mimeType.trim() || oldFileRef.mimeType || 'application/octet-stream';
 
+    const blob = await readAttachmentBlob(attachment.path, mimeType);
+    if (!blob) {
+      warnings.push(
+        `${contextLabel}: attachment file "${attachment.path}" is missing from archive.`
+      );
+      return null;
+    }
+
     const validation = validateMaterialFile({
       name,
-      size: bytes.byteLength,
+      size: blob.size,
       type: mimeType,
     });
     if (!validation.ok) {
@@ -381,25 +470,21 @@ export async function parseCourseImport(
       return null;
     }
 
-    if (options?.requireImage) {
-      const normalizedMime = mimeType.split(';')[0].trim().toLowerCase();
-      const ext = extractExtension(name);
-      if (!normalizedMime.startsWith('image/') && !IMAGE_EXTENSIONS.has(ext)) {
-        warnings.push(`${contextLabel}: attachment is not a supported image.`);
-        return null;
-      }
+    if (options?.requireImage && !isAllowedRasterImage(name, mimeType)) {
+      warnings.push(`${contextLabel}: attachment is not a supported image.`);
+      return null;
     }
 
     const newFileId = deriveFileId(course.code);
-    const blob = new Blob([new Uint8Array(bytes)], { type: mimeType });
 
     await putFile(newFileId, blob, name, mimeType);
+    createdFileIds.push(newFileId);
 
     const newFileRef: StoredFileRef = {
       id: newFileId,
       name,
       mimeType,
-      sizeBytes: bytes.byteLength,
+      sizeBytes: blob.size,
     };
     storedRefsByOldId.set(oldFileRef.id, newFileRef);
 
@@ -487,34 +572,102 @@ export async function parseCourseImport(
     return resolved;
   }
 
-  const nextChapters: CourseTree['chapters'] = [];
-  for (const chapter of course.chapters) {
-    const nextChapterResources = chapter.resources
-      ? await resolveResources(chapter.resources)
-      : undefined;
+  async function resolveSupplements<T extends NonNullable<CourseTree['supplements']>[number] | NonNullable<CourseTree['chapters'][number]['supplements']>[number]>(
+    nodes: T[]
+  ): Promise<T[]> {
+    const resolved: T[] = [];
+    for (const node of nodes) {
+      const nextResources = await resolveResources(node.resources);
+      const maybeChildren = 'children' in node && Array.isArray(node.children)
+        ? await resolveSupplements(node.children)
+        : undefined;
+      resolved.push({
+        ...node,
+        resources: nextResources,
+        ...(maybeChildren !== undefined ? { children: maybeChildren } : {}),
+      });
+    }
+    return resolved;
+  }
 
-    const nextLessons: typeof chapter.lessons = [];
-    for (const lesson of chapter.lessons) {
-      const nextLessonResources = await resolveResources(lesson.resources);
-      nextLessons.push({
-        ...lesson,
-        resources: nextLessonResources,
+  try {
+    const nextChapters: CourseTree['chapters'] = [];
+    for (const chapter of course.chapters) {
+      const nextChapterResources = chapter.resources
+        ? await resolveResources(chapter.resources)
+        : undefined;
+
+      const nextLessons: typeof chapter.lessons = [];
+      for (const lesson of chapter.lessons) {
+        const nextLessonResources = await resolveResources(lesson.resources);
+        const nextLessonSupplements = lesson.supplements
+          ? await resolveSupplements(lesson.supplements)
+          : undefined;
+        nextLessons.push({
+          ...lesson,
+          resources: nextLessonResources,
+          ...(nextLessonSupplements !== undefined ? { supplements: nextLessonSupplements } : {}),
+        });
+      }
+
+      const nextChapterSupplements = chapter.supplements
+        ? await resolveSupplements(chapter.supplements)
+        : undefined;
+
+      nextChapters.push({
+        ...chapter,
+        ...(nextChapterResources !== undefined ? { resources: nextChapterResources } : {}),
+        lessons: nextLessons,
+        ...(nextChapterSupplements !== undefined ? { supplements: nextChapterSupplements } : {}),
       });
     }
 
-    nextChapters.push({
-      ...chapter,
-      ...(nextChapterResources !== undefined ? { resources: nextChapterResources } : {}),
-      lessons: nextLessons,
-    });
+    const nextSpineSupplements = course.supplements
+      ? await resolveSupplements(course.supplements)
+      : undefined;
+
+    return {
+      ok: true,
+      course: {
+        ...course,
+        chapters: nextChapters,
+        ...(nextSpineSupplements !== undefined ? { supplements: nextSpineSupplements } : {}),
+      },
+      warnings,
+    };
+  } catch (err) {
+    await Promise.allSettled(createdFileIds.map((id) => deleteFile(id)));
+    const message =
+      err instanceof Error
+        ? err.message
+        : 'Unable to store imported attachments in browser storage.';
+    return { ok: false, error: message };
+  }
+}
+
+export async function parseCourseImport(
+  text: string,
+  existingSlugs: Iterable<string>
+): Promise<CourseImportResult> {
+  return parseCourseEnvelopeAndResolve(text, existingSlugs, undefined);
+}
+
+export async function parseCourseZipImport(
+  zipBlob: Blob,
+  existingSlugs: Iterable<string>
+): Promise<CourseImportResult> {
+  const opened = await openCourseZipArchive(zipBlob, MAX_IMPORT_FILE_BYTES);
+  if (!opened.ok) {
+    return { ok: false, error: opened.error };
   }
 
-  return {
-    ok: true,
-    course: {
-      ...course,
-      chapters: nextChapters,
-    },
-    warnings,
-  };
+  try {
+    return await parseCourseEnvelopeAndResolve(
+      opened.archive.courseJsonText,
+      existingSlugs,
+      opened.archive.readAttachmentBlob
+    );
+  } finally {
+    await opened.archive.close();
+  }
 }

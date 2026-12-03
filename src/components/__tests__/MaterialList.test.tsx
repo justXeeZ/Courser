@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MaterialList } from '@/components/MaterialList';
 import { ResourceBadge } from '@/components/ResourceBadge';
 import { putFile } from '@/lib/fileStore';
-import { ProgressProvider, saveProgressState } from '@/store/useProgressStore';
+import { ProgressProvider } from '@/store/ProgressProvider';
+import { saveProgressState } from '@/store/useProgressStore';
 import type { LessonResource, ResourceKind } from '@/types/course';
 
 describe('ResourceBadge & MaterialList', () => {
@@ -12,7 +13,7 @@ describe('ResourceBadge & MaterialList', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders all 9 ResourceBadge kinds with distinct Light & Dark palette classes', () => {
+  it('renders all 11 ResourceBadge kinds with distinct Light & Dark palette classes', () => {
     const kinds: ResourceKind[] = [
       'document',
       'course',
@@ -20,6 +21,8 @@ describe('ResourceBadge & MaterialList', () => {
       'official',
       'slides',
       'video',
+      'audio',
+      'playlist',
       'lab',
       'exam',
       'assignment',
@@ -34,11 +37,13 @@ describe('ResourceBadge & MaterialList', () => {
     );
 
     expect(screen.getByText('Document')).toHaveClass('bg-sky-200');
-    expect(screen.getByText('Course')).toHaveClass('bg-red-600');
+    expect(screen.getByText('Course')).toHaveClass('bg-orange-700');
     expect(screen.getByText('Textbook')).toHaveClass('bg-teal-700');
     expect(screen.getByText('Official')).toHaveClass('bg-blue-600');
     expect(screen.getByText('Slides')).toHaveClass('bg-amber-300');
-    expect(screen.getByText('Video')).toHaveClass('bg-purple-300');
+    expect(screen.getByText('Video')).toHaveClass('bg-rose-300');
+    expect(screen.getByText('Audio')).toHaveClass('bg-purple-300');
+    expect(screen.getByText('Playlist')).toHaveClass('bg-red-600');
     expect(screen.getByText('Lab')).toHaveClass('bg-emerald-400');
     expect(screen.getByText('Exam')).toHaveClass('bg-slate-900');
     expect(screen.getByText('Assignment')).toHaveClass('bg-indigo-600');
@@ -126,6 +131,9 @@ describe('ResourceBadge & MaterialList', () => {
     );
 
     const ytBtn = screen.getByRole('button', { name: /Lecture Video/i });
+    expect(ytBtn).toHaveClass('cursor-pointer');
+    const ytTitle = within(ytBtn).getByText('Lecture Video');
+    expect(ytTitle).toHaveClass('underline', 'group-hover:decoration-dotted');
     fireEvent.click(ytBtn);
     expect(onOpenMaterialViewer).toHaveBeenCalledWith(resources[0]);
     expect(within(ytBtn).getByTestId('external-resource-url')).toHaveTextContent(
@@ -140,9 +148,28 @@ describe('ResourceBadge & MaterialList', () => {
     fireEvent.click(screen.getByRole('button', { name: /OneDrive Share/i }));
     expect(onOpenMaterialViewer).toHaveBeenCalledWith(resources[1]);
 
-    // External webpage URLs also open in the in-app viewer when onOpenMaterialViewer is provided
+    // External webpage URLs open leaving-app ConfirmDialog directly instead of onOpenMaterialViewer
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     fireEvent.click(screen.getByRole('button', { name: /Notion Notes/i }));
-    expect(onOpenMaterialViewer).toHaveBeenCalledWith(resources[2]);
+    expect(onOpenMaterialViewer).toHaveBeenCalledTimes(2);
+    const leavingDialog = await screen.findByRole('dialog', { name: /Leaving/i });
+    expect(within(leavingDialog).getByText('www.notion.so')).toBeInTheDocument();
+    expect(within(leavingDialog).getByText('https://www.notion.so/study-guide-123456')).toBeInTheDocument();
+
+    // Cancel closes without calling window.open
+    fireEvent.click(within(leavingDialog).getByRole('button', { name: /^Cancel$/i }));
+    expect(screen.queryByRole('dialog', { name: /Leaving/i })).not.toBeInTheDocument();
+    expect(openSpy).not.toHaveBeenCalled();
+
+    // Re-open and confirm calls window.open with noopener,noreferrer
+    fireEvent.click(screen.getByRole('button', { name: /Notion Notes/i }));
+    const confirmDialog = await screen.findByRole('dialog', { name: /Leaving/i });
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Open in new tab' }));
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://www.notion.so/study-guide-123456',
+      '_blank',
+      'noopener,noreferrer'
+    );
 
     const pdfBtn = screen.getByRole('button', { name: /Uploaded PDF/i });
     expect(within(pdfBtn).getByTestId('uploaded-file-details')).toHaveTextContent('notes.pdf');
@@ -150,6 +177,43 @@ describe('ResourceBadge & MaterialList', () => {
     expect(within(pdfBtn).queryByText('Viewer')).not.toBeInTheDocument();
     fireEvent.click(pdfBtn);
     expect(onOpenMaterialViewer).toHaveBeenCalledWith(resources[3]);
+  });
+
+  it('handles standalone MaterialList without onOpenMaterialViewer: http(s) external links open ConfirmDialog and embeddable links open MaterialViewerModal', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const resources: LessonResource[] = [
+      { title: 'Insecure Site', kind: 'document', url: 'http://example.edu/notes' },
+      { title: 'Course Video', kind: 'video', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+    ];
+
+    render(<MaterialList resources={resources} />);
+
+    // Lazy MaterialViewerModal is not mounted before an embeddable material is opened
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Loading')).not.toBeInTheDocument();
+
+    // http:// external site opens leaving-app dialog without rendering <a>
+    fireEvent.click(screen.getByRole('button', { name: /Insecure Site/i }));
+    const leavingDialog = await screen.findByRole('dialog', { name: /Leaving/i });
+    expect(within(leavingDialog).getByText('http://example.edu/notes')).toBeInTheDocument();
+    fireEvent.click(within(leavingDialog).getByRole('button', { name: 'Open in new tab' }));
+    expect(openSpy).toHaveBeenCalledWith(
+      'http://example.edu/notes',
+      '_blank',
+      'noopener,noreferrer'
+    );
+
+    // Embeddable YouTube opens internal MaterialViewerModal
+    fireEvent.click(screen.getByRole('button', { name: /Course Video/i }));
+    const viewerDialog = await screen.findByRole(
+      'dialog',
+      { name: /Course Video/i },
+      { timeout: 5000 }
+    );
+    expect(within(viewerDialog).getByTitle('Course Video')).toHaveAttribute(
+      'src',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'
+    );
   });
 
   it('falls back to openStoredFile for file resources when onOpenMaterialViewer is omitted', async () => {
@@ -267,5 +331,12 @@ describe('ResourceBadge & MaterialList', () => {
     );
 
     expect(screen.getByText('Best: 55%')).toHaveClass('bg-[var(--status-warning-bg)]');
+  });
+
+  it('uses CSS var muted text token on empty state with no hardcoded slate classes', () => {
+    render(<MaterialList resources={[]} emptyText="Empty materials" />);
+    const emptyEl = screen.getByText('Empty materials');
+    expect(emptyEl).toHaveClass('dashed-box', 'text-[var(--text-muted)]');
+    expect(emptyEl.className).not.toMatch(/slate-/);
   });
 });

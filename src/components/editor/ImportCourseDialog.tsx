@@ -1,7 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, FileUp, Upload, X } from 'lucide-react';
-import { useDialogFocus } from '@/hooks/useDialogFocus';
-import { parseCourseImport } from '@/lib/courseExchange';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { AlertCircle, FileArchive, FileUp, Upload, X } from 'lucide-react';
+import { ModalShell } from '@/components/ModalShell';
+import { Button } from '@/components/ui/Button';
+import { buttonClass, TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
+import { FormField } from '@/components/ui/FormField';
+import { fieldInputClass } from '@/components/ui/formFieldStyles';
+import { parseCourseImport, parseCourseZipImport } from '@/lib/courseExchange';
+import { readBlobAsText } from '@/lib/fileRead';
+import { formatBytes, MAX_IMPORT_FILE_BYTES } from '@/lib/materialValidation';
 import type { CourseTree } from '@/types/course';
 
 interface ImportCourseDialogProps {
@@ -11,11 +17,13 @@ interface ImportCourseDialogProps {
   onClose: () => void;
 }
 
-async function readTextFromFile(file: File): Promise<string> {
-  if (typeof file.text === 'function') {
-    return file.text();
-  }
-  return new Response(file).text();
+function isZipFile(file: File): boolean {
+  const lowerName = file.name.toLowerCase();
+  return (
+    lowerName.endsWith('.zip') ||
+    file.type === 'application/zip' ||
+    file.type === 'application/x-zip-compressed'
+  );
 }
 
 export function ImportCourseDialog({
@@ -25,32 +33,48 @@ export function ImportCourseDialog({
   onClose,
 }: ImportCourseDialogProps) {
   const [jsonText, setJsonText] = useState('');
-  const [fileName, setFileName] = useState<string | null>(null);
+  const [loadedFile, setLoadedFile] = useState<{ name: string; size: number } | null>(null);
+  const [stagedZipFile, setStagedZipFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
-  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocus({
-    isOpen: open,
-    containerRef: dialogRef,
-    onEscape: onClose,
-  });
+  const prevOpenRef = useRef(open);
 
-  useEffect(() => {
-    if (open) {
+  useLayoutEffect(() => {
+    const wasOpen = prevOpenRef.current;
+    prevOpenRef.current = open;
+    if (open !== wasOpen) {
       setError(null);
+      setStagedZipFile(null);
+      setLoadedFile(null);
+      setJsonText('');
     }
   }, [open]);
-
-  if (!open) return null;
 
   const handleFileChange = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
+
+    if (isZipFile(file)) {
+      if (file.size <= 0) {
+        setError('Selected ZIP archive is empty.');
+        return;
+      }
+      setStagedZipFile(file);
+      setLoadedFile({ name: file.name, size: file.size });
+      setJsonText('');
+      return;
+    }
+
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      setError('Course JSON file exceeds the 50 MB import size limit.');
+      return;
+    }
     try {
-      const content = await readTextFromFile(file);
+      const content = await readBlobAsText(file);
+      setStagedZipFile(null);
       setJsonText(content);
-      setFileName(file.name);
+      setLoadedFile({ name: file.name, size: file.size });
     } catch {
       setError('Could not read the selected file.');
     }
@@ -60,13 +84,16 @@ export function ImportCourseDialog({
     setError(null);
     setImporting(true);
     try {
-      const result = await parseCourseImport(jsonText, existingSlugs);
+      const result = stagedZipFile
+        ? await parseCourseZipImport(stagedZipFile, existingSlugs)
+        : await parseCourseImport(jsonText, existingSlugs);
       if (!result.ok) {
         setError(result.error);
         return;
       }
+      setStagedZipFile(null);
       setJsonText('');
-      setFileName(null);
+      setLoadedFile(null);
       onImported(result.course, result.warnings);
       onClose();
     } catch {
@@ -77,55 +104,87 @@ export function ImportCourseDialog({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-modal)] p-4"
-      onClick={onClose}
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      ariaLabel="Import Course"
+      maxWidthClass="max-w-lg"
+      panelClassName="p-5"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Import Course"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] p-5 text-[var(--text-primary)] shadow-2xl"
-      >
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]">
-              <Upload className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="text-base font-bold text-[var(--text-primary)]">
-                Import Course JSON
-              </h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Upload a <code className="font-mono">.course.json</code> export or paste course JSON.
-              </p>
-            </div>
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]">
+            <Upload className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
+              Import Course
+            </h2>
+            <p className="text-xs text-[var(--text-muted)]">
+              Upload a <code className="font-mono">.course.zip</code> archive, a{' '}
+              <code className="font-mono">.course.json</code> export, or paste course JSON.
+            </p>
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close import dialog"
-            className="rounded-md bg-[var(--surface-2)] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
 
-        <div className="space-y-3">
-          <div className="dashed-box flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--surface-inset)] px-3 py-2.5">
-            <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close import dialog"
+          className={`${TOUCH_TARGET_44_CLASS} rounded-md bg-[var(--surface-2)] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="space-y-3">
+        <div className="dashed-box flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--surface-inset)] px-3 py-2.5">
+          <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--text-secondary)]">
+            {loadedFile ? (
+              stagedZipFile ? (
+                <FileArchive className="h-4 w-4 shrink-0 text-[var(--accent-purple)]" />
+              ) : (
+                <FileUp className="h-4 w-4 shrink-0 text-[var(--accent-purple)]" />
+              )
+            ) : (
               <FileUp className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-              <span>{fileName ? `Loaded: ${fileName}` : 'Choose a .course.json or .json file'}</span>
-            </div>
-            <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-[var(--border-strong)] bg-[var(--surface-1)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]">
+            )}
+            {loadedFile ? (
+              <span className="truncate">
+                Loaded: {loadedFile.name}{' '}
+                <span className="text-[var(--text-muted)]">({formatBytes(loadedFile.size)})</span>
+              </span>
+            ) : (
+              <span>Choose a .course.zip or .course.json file</span>
+            )}
+          </div>
+          {loadedFile ? (
+            <Button
+              variant="secondary"
+              size="xs"
+              onClick={() => {
+                setLoadedFile(null);
+                setStagedZipFile(null);
+                setJsonText('');
+                setError(null);
+              }}
+            >
+              Clear
+            </Button>
+          ) : (
+            <label
+              className={buttonClass({
+                variant: 'secondary',
+                size: 'xs',
+                className:
+                  'cursor-pointer gap-1 rounded px-2.5 text-[var(--text-primary)] focus-within:ring-2 focus-within:ring-[var(--border-focus)] focus-within:ring-offset-2',
+              })}
+            >
               <span>Browse File</span>
               <input
                 type="file"
-                accept=".json,.course.json,application/json"
-                aria-label="Upload course JSON file"
+                accept=".zip,.course.zip,.json,.course.json,application/zip,application/json"
+                aria-label="Upload course file"
                 className="sr-only"
                 onChange={(e) => {
                   void handleFileChange(e.target.files?.[0]);
@@ -133,15 +192,11 @@ export function ImportCourseDialog({
                 }}
               />
             </label>
-          </div>
+          )}
+        </div>
 
-          <div>
-            <label
-              htmlFor="import-course-json"
-              className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-            >
-              Course JSON
-            </label>
+        {!loadedFile && (
+          <FormField label="Course JSON" htmlFor="import-course-json">
             <textarea
               id="import-course-json"
               rows={7}
@@ -151,40 +206,41 @@ export function ImportCourseDialog({
                 setError(null);
               }}
               placeholder='Paste .course.json envelope or bare course object here...'
-              className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-inset)] p-2.5 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] focus:ring-2 focus:ring-[var(--border-focus)]/20 focus:outline-none"
+              className={fieldInputClass({ size: 'xs', className: 'rounded-md p-2.5 font-mono' })}
             />
+          </FormField>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-text)]"
+          >
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{error}</span>
           </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-md border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger-text)]"
-            >
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-        </div>
-
-        <div className="mt-4 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md border border-[var(--border-strong)] bg-[var(--surface-1)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSubmit()}
-            disabled={!jsonText.trim() || importing}
-            className="inline-flex items-center gap-1.5 rounded-md bg-[var(--cta-bg)] px-3.5 py-1.5 text-sm font-semibold text-[var(--cta-text)] hover:bg-[var(--cta-bg-hover)] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            {importing ? 'Importing...' : 'Import Course'}
-          </button>
-        </div>
+        )}
       </div>
-    </div>
+
+      <div className="mt-4 flex items-center justify-end gap-2">
+        <Button variant="secondary" size="md" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          variant="primary"
+          size="md"
+          onClick={() => void handleSubmit()}
+          disabled={(!loadedFile && !jsonText.trim()) || importing}
+          className="font-semibold"
+        >
+          <Upload className="h-3.5 w-3.5" />
+          {importing
+            ? stagedZipFile
+              ? 'Extracting & Importing...'
+              : 'Importing...'
+            : 'Import Course'}
+        </Button>
+      </div>
+    </ModalShell>
   );
 }

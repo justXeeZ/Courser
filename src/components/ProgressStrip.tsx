@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Ban, BookOpen, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import type { ProgressStats } from '@/store/useProgressStore';
 import type { StatusFilter } from '@/components/CourseTreeCanvas';
+import { ItemStatusBadge } from '@/components/ItemStatusBadge';
+import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
 
 interface ProgressStripProps {
   stats: ProgressStats;
@@ -16,6 +18,75 @@ const FILTER_OPTIONS: { id: StatusFilter; label: string }[] = [
   { id: 'done', label: 'Done' },
   { id: 'skipped', label: 'Skipped' },
 ];
+
+interface ProgressStatsBadgesProps {
+  stats: ProgressStats;
+  doneBadgeClass: string;
+  doneIconClass: string;
+  fullRequiredText: string;
+  summaryText: string;
+  shrinkAll?: boolean;
+}
+
+function ProgressStatsBadges({
+  stats,
+  doneBadgeClass,
+  doneIconClass,
+  fullRequiredText,
+  summaryText,
+  shrinkAll = false,
+}: ProgressStatsBadgesProps) {
+  const shrinkClass = shrinkAll ? 'shrink-0' : '';
+  return (
+    <>
+      <span
+        className={`inline-flex ${shrinkClass} items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-bold ${doneBadgeClass}`}
+      >
+        <CheckCircle2 className={`h-3.5 w-3.5 ${doneIconClass}`} />
+        {stats.percentDone}% Done
+      </span>
+      <span
+        className={`${shrinkClass} font-medium text-[var(--text-primary)]`}
+        title={fullRequiredText}
+      >
+        {summaryText}
+      </span>
+      {stats.learning > 0 && (
+        <ItemStatusBadge status="learning" count={stats.learning} className={shrinkClass} />
+      )}
+      {stats.skipped > 0 && (
+        <ItemStatusBadge status="skipped" count={stats.skipped} className={shrinkClass} />
+      )}
+    </>
+  );
+}
+
+interface StatusFilterPillsProps {
+  statusFilter: StatusFilter;
+  onChangeFilter: (filter: StatusFilter) => void;
+}
+
+function StatusFilterPills({ statusFilter, onChangeFilter }: StatusFilterPillsProps) {
+  return (
+    <div className="inline-flex items-center rounded border border-[var(--border-strong)] bg-[var(--surface-inset)] p-0.5 max-sm:gap-2">
+      {FILTER_OPTIONS.map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          aria-pressed={statusFilter === opt.id}
+          onClick={() => onChangeFilter(opt.id)}
+          className={`${TOUCH_TARGET_44_CLASS} rounded px-2 py-0.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] ${
+            statusFilter === opt.id
+              ? 'bg-[var(--solid-bg)] font-semibold text-[var(--solid-text)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function ProgressStrip({ stats, statusFilter, onChangeFilter }: ProgressStripProps) {
   const desktopRowRef = useRef<HTMLDivElement>(null);
@@ -74,47 +145,18 @@ export function ProgressStrip({ stats, statusFilter, onChangeFilter }: ProgressS
       {/* Mobile (< sm): compact 2-row max */}
       <div className="flex flex-col gap-2 sm:hidden">
         <div className="flex flex-nowrap items-center justify-center gap-1.5 overflow-x-auto whitespace-nowrap">
-          <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-bold ${doneBadgeClass}`}
-          >
-            <CheckCircle2 className={`h-3.5 w-3.5 ${doneIconClass}`} />
-            {stats.percentDone}% Done
-          </span>
-          <span className="shrink-0 font-medium text-[var(--text-primary)]" title={fullRequiredText}>
-            {stats.done}/{stats.required}
-          </span>
-          {stats.learning > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--status-learning-border)] bg-[var(--status-learning-bg)] px-1.5 py-0.5 font-medium text-[var(--status-learning-text)]">
-              <BookOpen className="h-3 w-3 text-[var(--status-learning-icon)]" />
-              {stats.learning} Learning
-            </span>
-          )}
-          {stats.skipped > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--status-skipped-border)] bg-[var(--status-skipped-bg)] px-1.5 py-0.5 font-medium text-[var(--status-skipped-text)]">
-              <Ban className="h-3 w-3" />
-              {stats.skipped} Skipped
-            </span>
-          )}
+          <ProgressStatsBadges
+            stats={stats}
+            doneBadgeClass={doneBadgeClass}
+            doneIconClass={doneIconClass}
+            fullRequiredText={fullRequiredText}
+            summaryText={`${stats.done}/${stats.required}`}
+            shrinkAll
+          />
         </div>
 
         <div className="flex justify-center">
-          <div className="inline-flex items-center rounded border border-[var(--border-strong)] bg-[var(--surface-inset)] p-0.5">
-            {FILTER_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={statusFilter === opt.id}
-                onClick={() => onChangeFilter(opt.id)}
-                className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-                  statusFilter === opt.id
-                    ? 'bg-[var(--solid-bg)] font-semibold text-[var(--solid-text)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <StatusFilterPills statusFilter={statusFilter} onChangeFilter={onChangeFilter} />
         </div>
       </div>
 
@@ -124,47 +166,17 @@ export function ProgressStrip({ stats, statusFilter, onChangeFilter }: ProgressS
         className="hidden flex-nowrap items-center justify-between gap-3 overflow-hidden whitespace-nowrap sm:flex"
       >
         <div className="flex shrink-0 items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-bold ${doneBadgeClass}`}
-          >
-            <CheckCircle2 className={`h-3.5 w-3.5 ${doneIconClass}`} />
-            {stats.percentDone}% Done
-          </span>
-          <span className="font-medium text-[var(--text-primary)]" title={fullRequiredText}>
-            {compactLevel >= 1 ? shortRequiredText : fullRequiredText}
-          </span>
-          {stats.learning > 0 && (
-            <span className="inline-flex items-center gap-1 rounded border border-[var(--status-learning-border)] bg-[var(--status-learning-bg)] px-1.5 py-0.5 font-medium text-[var(--status-learning-text)]">
-              <BookOpen className="h-3 w-3 text-[var(--status-learning-icon)]" />
-              {stats.learning} Learning
-            </span>
-          )}
-          {stats.skipped > 0 && (
-            <span className="inline-flex items-center gap-1 rounded border border-[var(--status-skipped-border)] bg-[var(--status-skipped-bg)] px-1.5 py-0.5 font-medium text-[var(--status-skipped-text)]">
-              <Ban className="h-3 w-3" />
-              {stats.skipped} Skipped
-            </span>
-          )}
+          <ProgressStatsBadges
+            stats={stats}
+            doneBadgeClass={doneBadgeClass}
+            doneIconClass={doneIconClass}
+            fullRequiredText={fullRequiredText}
+            summaryText={compactLevel >= 1 ? shortRequiredText : fullRequiredText}
+          />
         </div>
 
         <div className="flex shrink-0 items-center gap-2.5">
-          <div className="inline-flex items-center rounded border border-[var(--border-strong)] bg-[var(--surface-inset)] p-0.5">
-            {FILTER_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={statusFilter === opt.id}
-                onClick={() => onChangeFilter(opt.id)}
-                className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-                  statusFilter === opt.id
-                    ? 'bg-[var(--solid-bg)] font-semibold text-[var(--solid-text)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+          <StatusFilterPills statusFilter={statusFilter} onChangeFilter={onChangeFilter} />
         </div>
       </div>
     </div>

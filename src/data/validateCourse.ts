@@ -4,21 +4,19 @@ export {
   getAllItemRefs,
   getTrackableItems,
   isLeafChapter,
-  type CourseItem,
-  type CourseItemRef,
 } from '@/lib/courseItems';
 
 export function parseCourseTree(input: unknown): CourseTree {
   return CourseTreeSchema.parse(input);
 }
 
-export interface FlattenedLesson {
+interface FlattenedLesson {
   chapter: Chapter;
   lesson: SubLesson;
   index: number;
 }
 
-export function getAllLessons(course: CourseTree): FlattenedLesson[] {
+function getAllLessons(course: CourseTree): FlattenedLesson[] {
   const result: FlattenedLesson[] = [];
   let index = 0;
   for (const chapter of course.chapters) {

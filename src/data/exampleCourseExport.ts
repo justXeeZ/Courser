@@ -1,24 +1,8 @@
-import type { CourseTree } from '@/types/course';
-
-export interface CourseExportAttachment {
-  id: string;
-  name: string;
-  mimeType: string;
-  sizeBytes: number;
-  dataBase64: string;
-}
-
-export interface CourseExportEnvelope {
-  format: 'college-course-tree';
-  version: 1;
-  exportedAt: string;
-  course: CourseTree;
-  attachments?: CourseExportAttachment[];
-}
+import type { CourseExportEnvelope } from '@/lib/courseExchange';
 
 export const EXAMPLE_COURSE_EXPORT: CourseExportEnvelope = {
   format: 'college-course-tree',
-  version: 1,
+  version: 2,
   exportedAt: '2026-11-21T00:00:00.000Z',
   course: {
     slug: 'stat101-probability-statistics',
@@ -195,6 +179,21 @@ export const EXAMPLE_COURSE_EXPORT: CourseExportEnvelope = {
           },
         ],
         lessons: [],
+      },
+    ],
+    supplements: [
+      {
+        id: 'stat101-s1-formula-reference-sheet',
+        title: 'Formula Reference Sheet',
+        summary:
+          'Optional spine Supplement placed after Chapter 2 with typed custom fields.',
+        afterChapterOrder: 2,
+        trackable: false,
+        customFields: [
+          { label: 'Coverage', value: 'Ch 1–2', type: 'badge' },
+          { label: 'Format', value: '1-page double-sided', type: 'text' },
+        ],
+        resources: [],
       },
     ],
   },

@@ -13,6 +13,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import { formatCourseTerm, type CourseTree } from '@/types/course';
+import { Button } from '@/components/ui/Button';
+import { buttonClass, TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
+import { DangerButton } from '@/components/ui/DangerButton';
 
 export type CourseViewTab = 'tree' | 'checklist';
 
@@ -30,6 +33,8 @@ interface CourseHeaderProps {
 
 const REVEAL_LABEL_CLASS =
   'max-w-0 overflow-hidden whitespace-nowrap text-xs font-medium opacity-0 transition-all duration-300 ease-out group-hover/btn:ml-1.5 group-hover/btn:max-w-[9rem] group-hover/btn:opacity-100 group-focus-visible/btn:ml-1.5 group-focus-visible/btn:max-w-[9rem] group-focus-visible/btn:opacity-100 sm:text-sm';
+
+const EXTRA_ACTION_BUTTON_CLASS = 'group/btn h-8 min-w-8 shrink-0 gap-0! px-2!';
 
 export function CourseHeader({
   course,
@@ -49,96 +54,110 @@ export function CourseHeader({
     <section className="overflow-x-clip border-b border-[var(--border-subtle)] bg-[var(--surface-1)]">
       <div className="mx-auto max-w-5xl px-4 pt-5 sm:px-6 sm:pt-7">
         {/* Top Row: Back link + Action buttons */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-4 flex flex-nowrap items-center justify-between gap-1 sm:gap-2">
           <Link
             to="/"
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            className="link-dotted inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
           >
             <ArrowLeft className="h-4 w-4" />
             All Courses
           </Link>
 
-          <div className="flex max-w-full items-center justify-end gap-1 sm:gap-1.5">
+          <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
             {/* Extra action controls: horizontally reveal to the left of mobile toggle */}
             <div
               id="course-header-extra-actions"
-              className={`flex items-center justify-start gap-1 transition-all duration-300 ease-out sm:pointer-events-auto sm:visible sm:max-w-none sm:justify-end sm:gap-1.5 sm:overflow-visible sm:opacity-100 ${
+              className={`flex items-center justify-end gap-0.5 transition-all duration-300 ease-out max-sm:py-1.5 max-sm:-my-1.5 sm:pointer-events-auto sm:visible sm:max-w-none sm:gap-1.5 sm:overflow-visible sm:opacity-100 ${
                 actionsExpanded
-                  ? 'pointer-events-auto visible max-w-[calc(100vw-8.5rem)] overflow-x-auto opacity-100'
-                  : 'pointer-events-none invisible max-w-0 overflow-hidden opacity-0'
+                  ? 'pointer-events-auto visible max-w-48 overflow-x-clip opacity-100'
+                  : 'pointer-events-none invisible max-w-0 overflow-x-clip opacity-0'
               }`}
             >
               <Link
                 to={`/course/${course.slug}/edit`}
                 title="Edit Course"
                 aria-label="Edit Course"
-                className="group/btn inline-flex h-8 shrink-0 items-center rounded-md border border-[var(--border-strong)] bg-[var(--surface-1)] px-2 text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                className={buttonClass({
+                  variant: 'secondary',
+                  size: 'xs',
+                  touchTargetCompact: true,
+                  className: EXTRA_ACTION_BUTTON_CLASS,
+                })}
               >
                 <Pencil className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Edit Course</span>
               </Link>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="xs"
+                touchTargetCompact
                 onClick={onOpenExport}
                 title="Export Course"
                 aria-label="Export Course"
-                className="group/btn inline-flex h-8 shrink-0 items-center rounded-md border border-[var(--border-strong)] bg-[var(--surface-1)] px-2 text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                className={EXTRA_ACTION_BUTTON_CLASS}
               >
                 <FileArchive className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Export Course</span>
-              </button>
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="xs"
+                touchTargetCompact
                 onClick={onOpenBackup}
                 title="Backup Progress"
                 aria-label="Backup Progress"
-                className="group/btn inline-flex h-8 shrink-0 items-center rounded-md border border-[var(--border-strong)] bg-[var(--surface-1)] px-2 text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                className={EXTRA_ACTION_BUTTON_CLASS}
               >
                 <Save className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Backup Progress</span>
-              </button>
+              </Button>
 
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="xs"
+                touchTargetCompact
                 onClick={onDownloadSvg}
                 title="Download SVG"
                 aria-label="Download SVG"
-                className="group/btn inline-flex h-8 shrink-0 items-center rounded-md border border-[var(--cta-border)] bg-[var(--cta-bg)] px-2 text-[var(--cta-text)] transition-colors hover:bg-[var(--cta-bg-hover)]"
+                className={EXTRA_ACTION_BUTTON_CLASS}
               >
                 <Download className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Download SVG</span>
-              </button>
+              </Button>
 
-              <button
-                type="button"
+              <DangerButton
+                size="xs"
+                touchTargetCompact
                 onClick={onRequestDelete}
                 title="Delete Course"
                 aria-label="Delete Course"
-                className="group/btn inline-flex h-8 shrink-0 items-center rounded-md border border-[var(--status-danger-border)] bg-[var(--surface-1)] px-2 text-[var(--status-danger-text)] transition-colors hover:border-[var(--danger-solid-bg)] hover:bg-[var(--danger-solid-bg)] hover:text-white focus-visible:border-[var(--danger-solid-bg)] focus-visible:bg-[var(--danger-solid-bg)] focus-visible:text-white focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2"
+                className={`${EXTRA_ACTION_BUTTON_CLASS} rounded-md`}
               >
                 <Trash2 className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Delete Course</span>
-              </button>
+              </DangerButton>
             </div>
 
             {/* Mobile / tight layout collapse/expand toggle */}
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="xs"
+              touchTarget44
               onClick={() => setActionsExpanded((prev) => !prev)}
               aria-expanded={actionsExpanded}
               aria-controls="course-header-extra-actions"
               aria-label={actionsExpanded ? 'Collapse course actions' : 'Expand course actions'}
               title={actionsExpanded ? 'Collapse course actions' : 'Expand course actions'}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-100 sm:hidden dark:border-slate-600 dark:bg-[#1b2436] dark:text-slate-200 dark:hover:bg-slate-700"
+              className="h-8 w-8 shrink-0 px-0! py-0! sm:hidden"
             >
               <ChevronLeft
                 className={`h-4 w-4 transition-transform duration-300 ease-out ${
                   actionsExpanded ? 'rotate-180' : ''
                 }`}
               />
-            </button>
+            </Button>
 
             {/* Bookmark icon button (always visible) */}
             <button
@@ -146,7 +165,7 @@ export function CourseHeader({
               onClick={onToggleBookmark}
               title={bookmarked ? 'Remove from bookmarks' : 'Bookmark course'}
               aria-label={bookmarked ? 'Remove from bookmarks' : 'Bookmark course'}
-              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors ${
+              className={`${TOUCH_TARGET_44_CLASS} inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2 ${
                 bookmarked
                   ? 'border-[var(--recommended-border)] bg-[var(--accent-purple-soft-bg)] text-[var(--accent-purple)]'
                   : 'border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'

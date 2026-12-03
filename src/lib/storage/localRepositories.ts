@@ -4,17 +4,17 @@ import {
   PROGRESS_STORAGE_KEY,
   type CatalogLoadResult,
   type PersistResult,
+  type ProgressLoadResult,
   ProgressStateSchema,
   createEmptyProgressState,
   type PremadeRoadmapRepository,
   type ProgressRepository,
   type ProgressState,
+  type StorageLike,
   type UserRoadmapRepository,
 } from '@/lib/storage/types';
 
 export const USER_ROADMAPS_STORAGE_KEY = 'college_course_trees_catalog_v2';
-
-type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 function resolveStorage(override?: StorageLike | null): StorageLike | null {
   if (override !== undefined) return override;
@@ -135,7 +135,7 @@ export function createLocalUserRoadmapRepository(
     },
     clear(): void {
       const storage = resolveStorage(storageOverride);
-      if (!storage) return;
+      if (!storage?.removeItem) return;
       try {
         storage.removeItem(storageKey);
       } catch {
@@ -149,35 +149,69 @@ export const localUserRoadmapRepository: UserRoadmapRepository =
   createLocalUserRoadmapRepository();
 
 export function createLocalProgressRepository(
-  storageOverride?: Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>> | null,
+  storageOverride?: StorageLike | null,
   storageKey: string = PROGRESS_STORAGE_KEY
 ): ProgressRepository {
   return {
-    loadProgress(): ProgressState {
-      const storage =
-        storageOverride !== undefined
-          ? storageOverride
-          : typeof window !== 'undefined'
-            ? window.localStorage
-            : null;
-      if (!storage) return createEmptyProgressState();
+    loadProgressDetailed(): ProgressLoadResult {
+      const storage = resolveStorage(storageOverride);
+      const missing: ProgressLoadResult = {
+        state: createEmptyProgressState(),
+        status: 'missing',
+        backedUp: false,
+      };
+      if (!storage) return missing;
+
+      let raw: string | null;
       try {
-        const raw = storage.getItem(storageKey);
-        if (!raw) return createEmptyProgressState();
-        const parsed = ProgressStateSchema.safeParse(JSON.parse(raw));
-        return parsed.success ? parsed.data : createEmptyProgressState();
+        raw = storage.getItem(storageKey);
       } catch {
-        return createEmptyProgressState();
+        return missing;
       }
+      if (!raw) return missing;
+
+      const backup = (): boolean => {
+        try {
+          storage.setItem(`${storageKey}${CORRUPT_BACKUP_SUFFIX}`, raw);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      let json: unknown;
+      try {
+        json = JSON.parse(raw);
+      } catch {
+        return {
+          state: createEmptyProgressState(),
+          status: 'corrupt',
+          backedUp: backup(),
+        };
+      }
+
+      const parsed = ProgressStateSchema.safeParse(json);
+      if (!parsed.success) {
+        return {
+          state: createEmptyProgressState(),
+          status: 'corrupt',
+          backedUp: backup(),
+        };
+      }
+
+      return {
+        state: parsed.data,
+        status: 'ok',
+        backedUp: false,
+      };
+    },
+
+    loadProgress(): ProgressState {
+      return this.loadProgressDetailed().state;
     },
 
     saveProgress(state: ProgressState): PersistResult {
-      const storage =
-        storageOverride !== undefined
-          ? storageOverride
-          : typeof window !== 'undefined'
-            ? window.localStorage
-            : null;
+      const storage = resolveStorage(storageOverride);
       if (!storage) return { ok: true };
       try {
         storage.setItem(storageKey, JSON.stringify(state));
@@ -188,12 +222,7 @@ export function createLocalProgressRepository(
     },
 
     clearProgress(): void {
-      const storage =
-        storageOverride !== undefined
-          ? storageOverride
-          : typeof window !== 'undefined'
-            ? window.localStorage
-            : null;
+      const storage = resolveStorage(storageOverride);
       if (!storage?.removeItem) return;
       try {
         storage.removeItem(storageKey);

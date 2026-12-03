@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AssessmentRunnerModal } from '@/components/assessment/AssessmentRunnerModal';
 import { deleteFile, listFileIds, putFile } from '@/lib/fileStore';
-import { ProgressProvider, PROGRESS_STORAGE_KEY } from '@/store/useProgressStore';
+import { ProgressProvider } from '@/store/ProgressProvider';
+import { PROGRESS_STORAGE_KEY } from '@/store/useProgressStore';
 import type { LessonResource } from '@/types/course';
 
 function renderWithProgress(ui: React.ReactElement) {
@@ -467,5 +468,265 @@ describe('AssessmentRunnerModal', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Leave Assessment' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders KaTeX math for question prompts and chosen answers in Pre-Submit Review while keeping No answer fallback', () => {
+    const resource: LessonResource = {
+      title: 'Math Review Exam',
+      kind: 'exam',
+      assessment: {
+        mode: 'exam',
+        questions: [
+          {
+            id: 'q1',
+            type: 'mcq',
+            header: { text: 'Compute $\\int_0^1 x^2\\,dx$' },
+            options: ['$\\frac{1}{3}$', '$\\frac{1}{2}$'],
+            correctIndices: [0],
+          },
+          {
+            id: 'q2',
+            type: 'multi-select',
+            header: { text: 'Select basis vectors' },
+            options: ['$\\alpha$', '$\\beta$', '$\\gamma$'],
+            correctIndices: [0, 2],
+          },
+          {
+            id: 'q3',
+            type: 'short-answer',
+            header: { text: 'Verify $$e^{i\\pi} + 1 = 0$$' },
+            acceptedAnswers: ['0'],
+          },
+        ],
+      },
+    };
+
+    renderWithProgress(
+      <AssessmentRunnerModal
+        isOpen
+        courseSlug="math201"
+        itemId="math201-review"
+        resource={resource}
+        onClose={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start Exam' }));
+
+    // Answer Q1 (MCQ)
+    fireEvent.click(screen.getAllByRole('radio')[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    // Answer Q2 (multi-select A and C)
+    const checkboxes = screen.getAllByRole('checkbox');
+    fireEvent.click(checkboxes[0]);
+    fireEvent.click(checkboxes[2]);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    // Leave Q3 unanswered and open Pre-Submit Review
+    fireEvent.click(screen.getByRole('button', { name: 'Review & Submit' }));
+    expect(screen.getByText('Review Before Submitting')).toBeInTheDocument();
+
+    const q1Row = screen.getByRole('button', { name: /Q1/i });
+    expect(q1Row.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(2);
+    expect(q1Row.querySelector('.katex-html')).not.toBeNull();
+    expect(q1Row.textContent).not.toContain('$');
+
+    const q2Row = screen.getByRole('button', { name: /Q2/i });
+    expect(q2Row.querySelectorAll('.katex').length).toBe(2);
+    expect(q2Row.textContent).toContain('A, C');
+    expect(q2Row.textContent).not.toContain('$');
+
+    const q3Row = screen.getByRole('button', { name: /Q3/i });
+    expect(q3Row.querySelector('.math-display .katex')).not.toBeNull();
+    expect(q3Row.textContent).toContain('No answer');
+    expect(q3Row.textContent).not.toContain('$');
+  });
+
+  it('sets referrerPolicy="no-referrer" on external question imageUrl images', () => {
+    const resource: LessonResource = {
+      title: 'Image Quiz',
+      kind: 'exam',
+      assessment: {
+        mode: 'exam',
+        questions: [
+          {
+            id: 'q1',
+            type: 'true-false',
+            header: {
+              text: 'Inspect the diagram.',
+              imageUrl: 'https://example.com/diagram.png',
+            },
+            correctIndices: [0],
+          },
+        ],
+      },
+    };
+
+    renderWithProgress(
+      <AssessmentRunnerModal
+        isOpen
+        courseSlug="cs101"
+        itemId="cs101-img"
+        resource={resource}
+        onClose={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start Exam' }));
+    const img = screen.getByAltText('Question illustration');
+    expect(img).toHaveAttribute('referrerpolicy', 'no-referrer');
+  });
+
+  it('focuses dialog container on open, guards Escape with stacked ConfirmDialog, and applies 44px mobile hit targets on compact buttons', () => {
+    const onClose = vi.fn();
+    const resource: LessonResource = {
+      title: 'A11y & Hit Target Check',
+      kind: 'assignment',
+      assessment: {
+        mode: 'assignment',
+        instructions: 'Read carefully.',
+        questions: [
+          {
+            id: 'q1',
+            type: 'true-false',
+            header: { text: 'Question 1' },
+            hint: 'Helpful hint',
+            correctIndices: [0],
+          },
+        ],
+      },
+    };
+
+    const { rerender } = renderWithProgress(
+      <AssessmentRunnerModal
+        isOpen
+        courseSlug="cs101"
+        itemId="cs101-a11y"
+        resource={resource}
+        onClose={onClose}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveFocus();
+
+    const closeBtn = screen.getByRole('button', { name: 'Close assessment' });
+    expect(closeBtn.className).toContain('max-sm:after:h-[44px]');
+    expect(closeBtn.className).toContain('focus-visible:ring-2');
+
+    // Escape in overview closes directly
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Start assignment -> check Instructions, Questions, and Show Hint hit targets
+    fireEvent.click(screen.getByRole('button', { name: 'Start Assignment' }));
+    expect(screen.getByRole('button', { name: 'Instructions' }).className).toContain(
+      'max-sm:after:h-[44px]'
+    );
+    expect(screen.getByRole('button', { name: 'Questions' }).className).toContain(
+      'max-sm:after:h-[44px]'
+    );
+    expect(screen.getByRole('button', { name: 'Show Hint' }).className).toContain(
+      'max-sm:after:h-[44px]'
+    );
+    // Navigator grid pills remain compact without 44px ::after overlap
+    expect(screen.getByRole('button', { name: 'Jump to question 1' }).className).not.toContain(
+      'max-sm:after:h-[44px]'
+    );
+
+    // Escape in active phase opens ConfirmDialog; second Escape closes ConfirmDialog only
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByText('Leave assessment?')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByText('Leave assessment?')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Exam mode Flag button has 44px mobile hit target
+    rerender(
+      <ProgressProvider>
+        <AssessmentRunnerModal
+          isOpen
+          courseSlug="cs101"
+          itemId="cs101-a11y-exam"
+          resource={{
+            title: 'Exam Hit Target Check',
+            kind: 'exam',
+            assessment: {
+              mode: 'exam',
+              questions: [
+                {
+                  id: 'q1',
+                  type: 'true-false',
+                  header: { text: 'Exam Q1' },
+                  correctIndices: [0],
+                },
+              ],
+            },
+          }}
+          onClose={onClose}
+        />
+      </ProgressProvider>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start Exam' }));
+    expect(screen.getByRole('button', { name: 'Flag question' }).className).toContain(
+      'max-sm:after:h-[44px]'
+    );
+  });
+
+  it('applies fixed modal height and renders dashed EmptyState for empty result filter views', () => {
+    const resource: LessonResource = {
+      title: 'Filter Empty State Quiz',
+      kind: 'exam',
+      assessment: {
+        mode: 'exam',
+        passingScorePercent: 50,
+        questions: [
+          {
+            id: 'q1',
+            type: 'true-false',
+            header: { text: 'Single question' },
+            correctIndices: [0],
+          },
+        ],
+      },
+    };
+
+    renderWithProgress(
+      <AssessmentRunnerModal
+        isOpen
+        courseSlug="cs101"
+        itemId="cs101-empty-filters"
+        resource={resource}
+        onClose={vi.fn()}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('h-[92dvh]');
+    expect(dialog.className).toContain('sm:h-[min(90dvh,780px)]');
+
+    // Answer Q1 correctly without flagging -> Incorrect (0), Unanswered (0), Flagged (0)
+    fireEvent.click(screen.getByRole('button', { name: 'Start Exam' }));
+    fireEvent.click(screen.getAllByRole('radio')[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Review & Submit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Exam' }));
+
+    expect(screen.getByText('100%')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Incorrect (0)' }));
+    const incorrectEmpty = screen.getByRole('status');
+    expect(incorrectEmpty).toHaveTextContent('No incorrect questions');
+    expect(incorrectEmpty.className).toContain('dashed-box');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unanswered (0)' }));
+    const unansweredEmpty = screen.getByRole('status');
+    expect(unansweredEmpty).toHaveTextContent('No unanswered questions');
+    expect(unansweredEmpty.className).toContain('dashed-box');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Flagged (0)' }));
+    const flaggedEmpty = screen.getByRole('status');
+    expect(flaggedEmpty).toHaveTextContent('No flagged questions');
+    expect(flaggedEmpty.className).toContain('dashed-box');
   });
 });

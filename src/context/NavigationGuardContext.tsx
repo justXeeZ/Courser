@@ -1,21 +1,14 @@
-import { createContext, useCallback, useContext, useRef, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-export interface NavigationGuard {
-  isDirty: boolean;
-  onBlockedNavigate: (to: string) => void;
-}
-
-interface NavigationGuardContextValue {
-  registerGuard: (guard: NavigationGuard) => () => void;
-  navigateWithGuard: (to: string) => void;
-}
-
-const NavigationGuardContext = createContext<NavigationGuardContextValue | null>(null);
+import {
+  NavigationGuardContext,
+  type NavigationGuard,
+} from '@/context/navigationGuardContext';
 
 export function NavigationGuardProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const guardRef = useRef<NavigationGuard | null>(null);
+  const scopeElRef = useRef<HTMLElement | null>(null);
 
   const registerGuard = useCallback((guard: NavigationGuard) => {
     guardRef.current = guard;
@@ -37,21 +30,22 @@ export function NavigationGuardProvider({ children }: { children: ReactNode }) {
     [navigate]
   );
 
+  const setScopeElement = useCallback((el: HTMLElement | null) => {
+    scopeElRef.current = el;
+  }, []);
+
+  const isWithinScope = useCallback((el: Element) => {
+    return scopeElRef.current ? scopeElRef.current.contains(el) : true;
+  }, []);
+
+  const value = useMemo(
+    () => ({ registerGuard, navigateWithGuard, setScopeElement, isWithinScope }),
+    [registerGuard, navigateWithGuard, setScopeElement, isWithinScope]
+  );
+
   return (
-    <NavigationGuardContext.Provider value={{ registerGuard, navigateWithGuard }}>
+    <NavigationGuardContext.Provider value={value}>
       {children}
     </NavigationGuardContext.Provider>
   );
-}
-
-export function useNavigationGuard(): NavigationGuardContextValue {
-  const ctx = useContext(NavigationGuardContext);
-  const navigate = useNavigate();
-  if (!ctx) {
-    return {
-      registerGuard: () => () => {},
-      navigateWithGuard: (to: string) => navigate(to),
-    };
-  }
-  return ctx;
 }

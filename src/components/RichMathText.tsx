@@ -1,4 +1,6 @@
 import { Fragment } from 'react';
+import 'katex/dist/katex.min.css';
+import './RichMathText.css';
 import { renderMathToHtml, tokenizeMathText } from '@/lib/mathRender';
 
 interface RichMathTextProps {

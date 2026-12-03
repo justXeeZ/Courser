@@ -1,9 +1,16 @@
 import { useState } from 'react';
-import { Ban, BookOpen, CheckCircle2, ChevronDown, ChevronRight, Circle } from 'lucide-react';
-import { isLeafChapter } from '@/lib/courseItems';
-import type { Chapter, CourseTree, LessonStatus } from '@/types/course';
-import { computeChapterStats } from '@/store/useProgressStore';
+import { Info } from 'lucide-react';
+import {
+  getOrderedSpineEntries,
+  isLeafChapter,
+  isSupplementTrackable,
+} from '@/lib/courseItems';
+import type { Chapter, CourseTree, LessonStatus, Supplement } from '@/types/course';
+import { computeChapterStats, computeSpineSupplementStats } from '@/store/useProgressStore';
 import type { StatusFilter } from '@/components/CourseTreeCanvas';
+import { ChecklistSpineCard } from '@/components/ChecklistSpineCard';
+import { ItemStatusBadge, ItemStatusIcon } from '@/components/ItemStatusBadge';
+import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
 
 interface ChecklistViewProps {
   course: CourseTree;
@@ -11,24 +18,12 @@ interface ChecklistViewProps {
   statusFilter: StatusFilter;
   onSelectLesson: (lessonId: string) => void;
   onSelectChapter?: (chapter: Chapter) => void;
+  onSelectSupplement?: (nodeId: string) => void;
   onToggleDone: (itemId: string) => void;
 }
 
-function StatusIcon({ status }: { status: LessonStatus }) {
-  if (status === 'done') {
-    return <CheckCircle2 className="h-5 w-5 text-[var(--accent-done)]" />;
-  }
-  if (status === 'learning') {
-    return <BookOpen className="h-5 w-5 text-[var(--status-learning-icon)]" />;
-  }
-  if (status === 'skipped') {
-    return <Ban className="h-5 w-5 text-[var(--status-skipped-text)]" />;
-  }
-  return <Circle className="h-5 w-5" />;
-}
-
 function formatMaterialCount(count: number): string {
-  return `${count} ${count === 1 ? 'material' : 'materials'}`;
+  return `${count} ${count === 1 ? 'Material' : 'Materials'}`;
 }
 
 export function ChecklistView({
@@ -37,25 +32,103 @@ export function ChecklistView({
   statusFilter,
   onSelectLesson,
   onSelectChapter,
+  onSelectSupplement,
   onToggleDone,
 }: ChecklistViewProps) {
-  const [collapsedChapters, setCollapsedChapters] = useState<Record<string, boolean>>({});
-  const orderedChapters = [...course.chapters].sort((a, b) => a.order - b.order);
+  const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
+  const spineEntries = getOrderedSpineEntries(course);
+  const openSupplement = onSelectSupplement ?? onSelectLesson;
+
+  const matchesSupplement = (node: Supplement): boolean => {
+    if (statusFilter === 'all') return true;
+    if (!isSupplementTrackable(node)) return false;
+    return (statuses[node.id] ?? 'todo') === statusFilter;
+  };
 
   const anyCourseMatch =
     statusFilter === 'all' ||
-    orderedChapters.some((ch) => {
+    spineEntries.some((entry) => {
+      if (entry.kind === 'supplement') {
+        const children = entry.node.children ?? [];
+        if (children.length === 0) {
+          return matchesSupplement(entry.node);
+        }
+        return children.some(matchesSupplement);
+      }
+      const ch = entry.chapter;
       if (isLeafChapter(ch)) {
         return (statuses[ch.id] ?? 'todo') === statusFilter;
       }
-      return ch.lessons.some((l) => (statuses[l.id] ?? 'todo') === statusFilter);
+      return (
+        ch.lessons.some(
+          (l) =>
+            (statuses[l.id] ?? 'todo') === statusFilter ||
+            (l.supplements ?? []).some(matchesSupplement)
+        ) || (ch.supplements ?? []).some(matchesSupplement)
+      );
     });
 
-  const toggleChapterCollapsed = (chapterId: string) => {
-    setCollapsedChapters((prev) => ({
+  const toggleCollapsed = (id: string) => {
+    setCollapsedIds((prev) => ({
       ...prev,
-      [chapterId]: !prev[chapterId],
+      [id]: !prev[id],
     }));
+  };
+
+  const renderSupplementRow = (sup: Supplement, indented: boolean) => {
+    const trackable = isSupplementTrackable(sup);
+    const status: LessonStatus = trackable ? (statuses[sup.id] ?? 'todo') : 'todo';
+
+    return (
+      <li
+        key={sup.id}
+        className={`flex items-center justify-between gap-3 py-3 pr-4 transition-colors hover:bg-[var(--surface-hover)] ${
+          indented ? 'bg-[var(--surface-2)]/50 pl-10' : 'pl-4'
+        }`}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          {trackable ? (
+            <button
+              type="button"
+              onClick={() => onToggleDone(sup.id)}
+              aria-label={`Toggle done for ${sup.title}`}
+              className={`${TOUCH_TARGET_44_CLASS} shrink-0 text-[var(--text-muted)] transition-colors hover:text-[var(--accent-done)]`}
+            >
+              <ItemStatusIcon status={status} size="md" />
+            </button>
+          ) : (
+            <Info className="h-5 w-5 shrink-0 text-[var(--accent-teal)]" aria-hidden="true" />
+          )}
+
+          <button
+            type="button"
+            onClick={() => openSupplement(sup.id)}
+            className="min-w-0 flex-1 text-left"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`break-words [overflow-wrap:anywhere] text-sm font-medium ${
+                  trackable && (status === 'done' || status === 'skipped')
+                    ? 'text-[var(--text-muted)] line-through'
+                    : 'text-[var(--text-primary)]'
+                }`}
+              >
+                {sup.title}
+              </span>
+              {trackable && status === 'learning' && <ItemStatusBadge status="learning" />}
+              {trackable && status === 'skipped' && <ItemStatusBadge status="skipped" />}
+            </div>
+            <div className="truncate text-xs text-[var(--text-muted)]">{sup.summary}</div>
+          </button>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="hidden rounded border border-[var(--tag-teal-border)] bg-[var(--tag-teal-bg)] px-2 py-0.5 text-xs font-medium text-[var(--tag-teal-text)] sm:inline">
+            {formatMaterialCount((sup.resources ?? []).length)}
+          </span>
+        </div>
+      </li>
+    );
   };
 
   return (
@@ -65,210 +138,165 @@ export function ChecklistView({
           role="status"
           className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] px-4 py-3 text-center text-xs text-[var(--text-muted)]"
         >
-          No chapters or lessons match the selected status filter.
+          No chapters, lessons, or supplements match the selected status filter.
         </div>
       )}
-      {orderedChapters.map((chapter) => {
+      {spineEntries.map((entry) => {
+        if (entry.kind === 'supplement') {
+          const { node } = entry;
+          const children = node.children ?? [];
+          const isLeaf = children.length === 0;
+          const isCollapsed = !isLeaf && Boolean(collapsedIds[node.id]);
+          const trackable = isLeaf && isSupplementTrackable(node);
+          const leafStatus: LessonStatus = trackable ? (statuses[node.id] ?? 'todo') : 'todo';
+          const stats = !isLeaf ? computeSpineSupplementStats(node, statuses) : null;
+          const isParentComplete =
+            !isLeaf && stats !== null && stats.total > 0 && stats.done === stats.required;
+          const visibleChildren = children.filter(matchesSupplement);
+          const isFilteredOut =
+            statusFilter !== 'all' &&
+            (isLeaf ? !matchesSupplement(node) : visibleChildren.length === 0);
+
+          return (
+            <ChecklistSpineCard
+              key={node.id}
+              accent="teal"
+              title={node.title}
+              summary={node.summary}
+              weekRange={node.weekRange}
+              isLeaf={isLeaf}
+              trackable={trackable}
+              leafStatus={leafStatus}
+              resourceCount={(node.resources ?? []).length}
+              stats={stats}
+              isParentComplete={isParentComplete}
+              isCollapsed={isCollapsed}
+              isFilteredOut={isFilteredOut}
+              onOpen={() => openSupplement(node.id)}
+              onToggleCollapse={() => toggleCollapsed(node.id)}
+              onToggleDone={() => onToggleDone(node.id)}
+            >
+              {visibleChildren.length === 0 ? (
+                <p className="px-4 py-3 text-xs text-[var(--text-muted)]">
+                  No child supplements match the current filter.
+                </p>
+              ) : (
+                <ul className="divide-y divide-[var(--border-subtle)]">
+                  {visibleChildren.map((child) => renderSupplementRow(child, false))}
+                </ul>
+              )}
+            </ChecklistSpineCard>
+          );
+        }
+
+        const { chapter } = entry;
         const stats = computeChapterStats(chapter, statuses);
         const isLeaf = isLeafChapter(chapter);
-        const isCollapsed = !isLeaf && Boolean(collapsedChapters[chapter.id]);
+        const isParentComplete = !isLeaf && stats.total > 0 && stats.done === stats.required;
+        const isCollapsed = !isLeaf && Boolean(collapsedIds[chapter.id]);
         const leafStatus: LessonStatus = statuses[chapter.id] ?? 'todo';
         const leafMatchesFilter =
           statusFilter === 'all' || leafStatus === statusFilter;
 
         const visibleLessons = chapter.lessons.filter((lesson) => {
           const st = statuses[lesson.id] ?? 'todo';
-          return statusFilter === 'all' || st === statusFilter;
+          const lessonMatches = statusFilter === 'all' || st === statusFilter;
+          const childMatches = (lesson.supplements ?? []).some(matchesSupplement);
+          return lessonMatches || childMatches;
         });
+        const visibleChapterSupplements = (chapter.supplements ?? []).filter(matchesSupplement);
         const isFilteredOut =
           statusFilter !== 'all' &&
-          (isLeaf ? !leafMatchesFilter : visibleLessons.length === 0);
+          (isLeaf
+            ? !leafMatchesFilter
+            : visibleLessons.length === 0 && visibleChapterSupplements.length === 0);
 
         return (
-          <div
+          <ChecklistSpineCard
             key={chapter.id}
-            data-filtered-out={isFilteredOut ? 'true' : undefined}
-            className={`overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)] shadow-xs transition-opacity ${
-              isFilteredOut ? 'opacity-40' : ''
-            }`}
+            accent="amber"
+            title={chapter.title}
+            summary={chapter.description}
+            weekRange={chapter.weekRange}
+            isLeaf={isLeaf}
+            trackable={isLeaf}
+            leafStatus={leafStatus}
+            resourceCount={(chapter.resources ?? []).length}
+            stats={stats}
+            isParentComplete={isParentComplete}
+            isCollapsed={isCollapsed}
+            isFilteredOut={isFilteredOut}
+            tagsTestId="checklist-chapter-tags"
+            onOpen={onSelectChapter ? () => onSelectChapter(chapter) : undefined}
+            onToggleCollapse={() => toggleCollapsed(chapter.id)}
+            onToggleDone={() => onToggleDone(chapter.id)}
           >
-            <div
-              className={`flex items-start justify-between gap-3 border-l-4 border-l-[var(--accent-amber)] bg-[var(--surface-hover)] px-4 py-3 sm:items-center dark:bg-[var(--surface-2)] ${
-                !isLeaf && !isCollapsed ? 'border-b border-[var(--border-subtle)]' : ''
-              }`}
-            >
-              <div className="flex min-w-0 flex-1 items-start gap-3">
-                {!isLeaf && (
-                  <button
-                    type="button"
-                    onClick={() => toggleChapterCollapsed(chapter.id)}
-                    aria-expanded={!isCollapsed}
-                    aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${chapter.title}`}
-                    className="mt-1 shrink-0 rounded p-0.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
-                  >
-                    {isCollapsed ? (
-                      <ChevronRight className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                  </button>
-                )}
-                {isLeaf && (
-                  <button
-                    type="button"
-                    onClick={() => onToggleDone(chapter.id)}
-                    aria-label={`Toggle done for ${chapter.title}`}
-                    className="mt-0.5 shrink-0 text-[var(--text-muted)] transition-colors hover:text-[var(--accent-done)]"
-                  >
-                    <StatusIcon status={leafStatus} />
-                  </button>
-                )}
+            {visibleLessons.length === 0 && visibleChapterSupplements.length === 0 ? (
+              <p className="px-4 py-3 text-xs text-[var(--text-muted)]">
+                No lessons match the current filter in this chapter.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[var(--border-subtle)]">
+                {visibleLessons.flatMap((lesson) => {
+                  const status = statuses[lesson.id] ?? 'todo';
+                  const visibleChildSupplements = (lesson.supplements ?? []).filter(
+                    matchesSupplement
+                  );
+                  const lessonRow = (
+                    <li
+                      key={lesson.id}
+                      className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--surface-hover)]"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => onToggleDone(lesson.id)}
+                          aria-label={`Toggle done for ${lesson.title}`}
+                          className={`${TOUCH_TARGET_44_CLASS} shrink-0 text-[var(--text-muted)] transition-colors hover:text-[var(--accent-done)]`}
+                        >
+                          <ItemStatusIcon status={status} size="md" />
+                        </button>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {onSelectChapter ? (
-                      <button
-                        type="button"
-                        onClick={() => onSelectChapter(chapter)}
-                        className={`font-roadmap break-words [overflow-wrap:anywhere] text-left text-lg font-bold hover:underline ${
-                          isLeaf &&
-                          (leafStatus === 'done' || leafStatus === 'skipped')
-                            ? 'text-[var(--text-muted)] line-through'
-                            : 'text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {chapter.title}
-                      </button>
-                    ) : (
-                      <h2
-                        className={`font-roadmap break-words [overflow-wrap:anywhere] text-lg font-bold ${
-                          isLeaf &&
-                          (leafStatus === 'done' || leafStatus === 'skipped')
-                            ? 'text-[var(--text-muted)] line-through'
-                            : 'text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {chapter.title}
-                      </h2>
-                    )}
+                        <button
+                          type="button"
+                          onClick={() => onSelectLesson(lesson.id)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`break-words [overflow-wrap:anywhere] text-sm font-medium ${
+                                status === 'done' || status === 'skipped'
+                                  ? 'text-[var(--text-muted)] line-through'
+                                  : 'text-[var(--text-primary)]'
+                              }`}
+                            >
+                              {lesson.title}
+                            </span>
+                            {status === 'learning' && <ItemStatusBadge status="learning" />}
+                            {status === 'skipped' && <ItemStatusBadge status="skipped" />}
+                          </div>
+                          <div className="truncate text-xs text-[var(--text-muted)]">
+                            {lesson.summary}
+                          </div>
+                        </button>
+                      </div>
 
-                    {isLeaf && leafStatus === 'learning' && (
-                      <span className="inline-flex items-center gap-1 rounded border border-[var(--status-learning-border)] bg-[var(--status-learning-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-learning-text)]">
-                        <BookOpen className="h-3 w-3 text-[var(--status-learning-icon)]" />
-                        Learning
-                      </span>
-                    )}
-                    {isLeaf && leafStatus === 'skipped' && (
-                      <span className="inline-flex items-center gap-1 rounded border border-[var(--status-skipped-border)] bg-[var(--status-skipped-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-skipped-text)]">
-                        <Ban className="h-3 w-3" />
-                        Skipped
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    {chapter.description}
-                  </p>
-                </div>
-              </div>
-
-              <div
-                data-testid="checklist-chapter-tags"
-                className="flex shrink-0 flex-col items-end gap-1.5 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:gap-2"
-              >
-                {chapter.weekRange && (
-                  <span className="rounded border border-[var(--border-subtle)] bg-[var(--surface-warm-muted)] px-2 py-0.5 font-medium text-[var(--text-secondary)]">
-                    {chapter.weekRange}
-                  </span>
-                )}
-                {isLeaf ? (
-                  <span className="hidden rounded border border-[var(--border-subtle)] bg-[var(--surface-warm-muted)] px-2 py-0.5 text-[var(--text-secondary)] sm:inline">
-                    {formatMaterialCount((chapter.resources ?? []).length)}
-                  </span>
-                ) : (
-                  <>
-                    {stats.skipped > 0 && (
-                      <span className="rounded border border-[var(--status-skipped-border)] bg-[var(--status-skipped-bg)] px-2 py-0.5 font-medium text-[var(--status-skipped-text)]">
-                        {stats.skipped} skipped
-                      </span>
-                    )}
-                    <span className="rounded bg-[var(--solid-bg)] px-2 py-0.5 font-mono font-semibold text-[var(--solid-text)]">
-                      {stats.done}/{stats.required}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {!isLeaf &&
-              !isCollapsed &&
-              (visibleLessons.length === 0 ? (
-                <p className="px-4 py-3 text-xs text-[var(--text-muted)]">
-                  No lessons match the current filter in this chapter.
-                </p>
-              ) : (
-                <ul className="divide-y divide-[var(--border-subtle)]">
-                  {visibleLessons.map((lesson) => {
-                    const status = statuses[lesson.id] ?? 'todo';
-                    return (
-                      <li
-                        key={lesson.id}
-                        className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--surface-hover)]"
-                      >
-                        <div className="flex min-w-0 flex-1 items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => onToggleDone(lesson.id)}
-                            aria-label={`Toggle done for ${lesson.title}`}
-                            className="shrink-0 text-[var(--text-muted)] transition-colors hover:text-[var(--accent-done)]"
-                          >
-                            <StatusIcon status={status} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => onSelectLesson(lesson.id)}
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className={`break-words [overflow-wrap:anywhere] text-sm font-medium ${
-                                  status === 'done' || status === 'skipped'
-                                    ? 'text-[var(--text-muted)] line-through'
-                                    : 'text-[var(--text-primary)]'
-                                }`}
-                              >
-                                {lesson.title}
-                              </span>
-                              {status === 'learning' && (
-                                <span className="inline-flex items-center gap-1 rounded border border-[var(--status-learning-border)] bg-[var(--status-learning-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-learning-text)]">
-                                  <BookOpen className="h-3 w-3 text-[var(--status-learning-icon)]" />
-                                  Learning
-                                </span>
-                              )}
-                              {status === 'skipped' && (
-                                <span className="inline-flex items-center gap-1 rounded border border-[var(--status-skipped-border)] bg-[var(--status-skipped-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-skipped-text)]">
-                                  <Ban className="h-3 w-3" />
-                                  Skipped
-                                </span>
-                              )}
-                            </div>
-                            <div className="truncate text-xs text-[var(--text-muted)]">
-                              {lesson.summary}
-                            </div>
-                          </button>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span className="hidden rounded bg-[var(--surface-warm-muted)] px-2 py-0.5 text-xs text-[var(--text-secondary)] sm:inline">
-                            {formatMaterialCount(lesson.resources.length)}
-                          </span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ))}
-          </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="hidden rounded border border-[var(--tag-peach-border)] bg-[var(--tag-peach-bg)] px-2 py-0.5 text-xs font-medium text-[var(--tag-peach-text)] sm:inline">
+                          {formatMaterialCount(lesson.resources.length)}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                  return [
+                    lessonRow,
+                    ...visibleChildSupplements.map((sup) => renderSupplementRow(sup, true)),
+                  ];
+                })}
+                {visibleChapterSupplements.map((sup) => renderSupplementRow(sup, false))}
+              </ul>
+            )}
+          </ChecklistSpineCard>
         );
       })}
     </div>

@@ -88,11 +88,16 @@ describe('CourseHeader', () => {
     const toggleBtn = screen.getByRole('button', { name: 'Expand course actions' });
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
     expect(toggleBtn).toHaveAttribute('aria-controls', 'course-header-extra-actions');
-    expect(toggleBtn).toHaveClass('sm:hidden');
+    expect(toggleBtn).toHaveClass('sm:hidden', 'max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
+    expect(toggleBtn.className).not.toMatch(/(?:^|\s|dark:)(?:bg-white|border-slate-|text-slate-|bg-slate-|#1b2436)/);
+
+    const bookmarkBtn = screen.getByRole('button', { name: 'Remove from bookmarks' });
+    expect(bookmarkBtn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
 
     const tray = container.querySelector('#course-header-extra-actions') as HTMLElement;
     expect(tray).toBeInTheDocument();
-    expect(tray).toHaveClass('max-w-0', 'invisible');
+    expect(tray).toHaveClass('max-w-0', 'invisible', 'overflow-x-clip');
+    expect(tray).not.toHaveClass('overflow-x-auto');
 
     // Tray sits immediately before the toggle button (reveals horizontally to the left)
     expect(tray.nextElementSibling).toBe(toggleBtn);
@@ -100,7 +105,32 @@ describe('CourseHeader', () => {
     fireEvent.click(toggleBtn);
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
     expect(toggleBtn).toHaveAttribute('aria-label', 'Collapse course actions');
-    expect(tray).toHaveClass('max-w-[calc(100vw-8.5rem)]', 'visible', 'overflow-x-auto');
+    expect(tray.parentElement?.parentElement).toHaveClass('flex-nowrap');
+    expect(tray).toHaveClass(
+      'justify-end',
+      'gap-0.5',
+      'max-w-48',
+      'visible',
+      'overflow-x-clip',
+      'max-sm:py-1.5',
+      'max-sm:-my-1.5'
+    );
+    expect(tray).not.toHaveClass('overflow-x-auto', 'max-sm:gap-3', 'max-sm:px-1.5');
+    for (const control of [
+      screen.getByRole('link', { name: 'Edit Course' }),
+      screen.getByRole('button', { name: 'Export Course' }),
+      screen.getByRole('button', { name: 'Backup Progress' }),
+      screen.getByRole('button', { name: 'Download SVG' }),
+      screen.getByRole('button', { name: 'Delete Course' }),
+    ]) {
+      expect(control).toHaveClass('h-8', 'min-w-8', 'px-2!');
+    }
+    expect(screen.getByRole('button', { name: 'Delete Course' })).toHaveClass(
+      'max-sm:after:h-[44px]',
+      'max-sm:after:-inset-x-0.5',
+      'min-w-8',
+      'px-2!'
+    );
 
     const checklistTab = screen.getByRole('tab', { name: /Syllabus Checklist/i });
     expect(checklistTab).toHaveAttribute('aria-selected', 'false');

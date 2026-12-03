@@ -1,18 +1,24 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { AlertTriangle, X } from 'lucide-react';
-import { CourseProvider, useCourses } from '@/store/useCourseStore';
-import { ProgressProvider, useProgress } from '@/store/useProgressStore';
-import { ThemeProvider } from '@/store/useThemeStore';
+import { CourseProvider } from '@/store/CourseProvider';
+import { useCourses } from '@/store/useCourseStore';
+import { ProgressProvider } from '@/store/ProgressProvider';
+import { useProgress } from '@/store/useProgressStore';
+import { ThemeProvider } from '@/store/ThemeProvider';
 import { NavigationGuardProvider } from '@/context/NavigationGuardContext';
+import { useNavigationGuard } from '@/context/navigationGuardContext';
 import {
   collectReferencedFileIds,
   garbageCollectFiles,
   hasActiveEditorLease,
 } from '@/lib/fileStore';
+import { isTypingTarget } from '@/lib/domEvents';
 import { Navbar } from '@/components/Navbar';
 import { SearchModal } from '@/components/SearchModal';
+import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
 import { CatalogPage } from '@/pages/CatalogPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 
 const CoursePage = lazy(() =>
   import('@/pages/CoursePage').then((m) => ({ default: m.CoursePage }))
@@ -34,10 +40,13 @@ function AppShell() {
   } = useCourses();
   const {
     state,
+    progressRecovery,
+    dismissProgressRecovery,
     persistError: progressPersistError,
     dismissPersistError: dismissProgressPersistError,
   } = useProgress();
   const location = useLocation();
+  const { setScopeElement } = useNavigationGuard();
   const [searchOpen, setSearchOpen] = useState(false);
   const gcRanRef = useRef(false);
 
@@ -58,17 +67,10 @@ function AppShell() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isTyping =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable);
-
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
-      } else if (!isTyping && e.key === '/') {
+      } else if (!isTypingTarget(e.target) && e.key === '/') {
         e.preventDefault();
         setSearchOpen(true);
       }
@@ -86,20 +88,28 @@ function AppShell() {
             : `Recovered course catalog with ${catalogRecovery.droppedCount} invalid course${catalogRecovery.droppedCount === 1 ? '' : 's'} skipped.${catalogRecovery.backedUp ? ' A backup of the raw data was saved in browser storage.' : ''}`,
         onDismiss: dismissCatalogRecovery,
       }
-    : coursePersistError
+    : progressRecovery
       ? {
-          message: coursePersistError,
-          onDismiss: dismissCoursePersistError,
+          message: `Stored progress data could not be parsed and was reset to empty.${progressRecovery.backedUp ? ' A backup of the raw data was saved in browser storage.' : ''}`,
+          onDismiss: dismissProgressRecovery,
         }
-      : progressPersistError
+      : coursePersistError
         ? {
-            message: progressPersistError,
-            onDismiss: dismissProgressPersistError,
+            message: coursePersistError,
+            onDismiss: dismissCoursePersistError,
           }
-        : null;
+        : progressPersistError
+          ? {
+              message: progressPersistError,
+              onDismiss: dismissProgressPersistError,
+            }
+          : null;
 
   return (
-    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)]">
+    <div
+      ref={setScopeElement}
+      className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)]"
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-[var(--cta-bg)] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-[var(--cta-text)] focus:shadow-lg"
@@ -124,7 +134,7 @@ function AppShell() {
               type="button"
               onClick={activeAlert.onDismiss}
               aria-label="Dismiss storage alert"
-              className="rounded p-1 hover:bg-[var(--surface-hover)]"
+              className={`${TOUCH_TARGET_44_CLASS} rounded p-1 hover:bg-[var(--surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
             >
               <X className="h-4 w-4" />
             </button>
@@ -144,7 +154,7 @@ function AppShell() {
           <Route path="/course/:slug" element={<CoursePage />} />
           <Route path="/course/:slug/edit" element={<CourseEditorPage />} />
           <Route path="/docs/data-formats" element={<DataFormatsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />

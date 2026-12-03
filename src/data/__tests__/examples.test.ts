@@ -12,16 +12,16 @@ import { getAssessmentScoreKey } from '@/store/useProgressStore';
 import { EXAMPLE_COURSE_EXPORT } from '@/data/exampleCourseExport';
 import { EXAMPLE_PROGRESS_BACKUP } from '@/data/exampleProgressBackup';
 import {
-  DataFormatsPage,
   EXAMPLE_ASSESSMENT_EXPORT,
   LLM_AUTHORING_PROMPT,
   LLM_EXAM_PROMPT,
-} from '@/pages/DataFormatsPage';
+} from '@/data/dataFormatsContent';
+import { DataFormatsPage } from '@/pages/DataFormatsPage';
 
 describe('EXAMPLE_COURSE_EXPORT', () => {
   it('uses the .course.json envelope with no attachments and passes CourseTreeSchema', () => {
     expect(EXAMPLE_COURSE_EXPORT.format).toBe('college-course-tree');
-    expect(EXAMPLE_COURSE_EXPORT.version).toBe(1);
+    expect(EXAMPLE_COURSE_EXPORT.version).toBe(2);
     expect(EXAMPLE_COURSE_EXPORT.exportedAt).toBe('2026-11-21T00:00:00.000Z');
     expect(EXAMPLE_COURSE_EXPORT.attachments).toBeUndefined();
 
@@ -159,7 +159,9 @@ describe('DataFormatsPage', () => {
     );
 
     expect(screen.getByRole('heading', { name: /1\. Overview/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /2\. Course JSON Format/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /2\. Course Package & JSON Format/i })
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: /3\. Interactive Exams & Assignments JSON/i })
     ).toBeInTheDocument();
@@ -189,7 +191,7 @@ describe('DataFormatsPage', () => {
     expect(LLM_EXAM_PROMPT).toContain('college-assessment');
     expect(LLM_EXAM_PROMPT).not.toContain('estimatedMinutes');
     expect(
-      screen.getByText(/College Course Trees "\.course\.json" export envelope/i)
+      screen.getByText(/Courser "\.course\.json" export envelope/i)
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Copy Course JSON/i }));

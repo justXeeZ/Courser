@@ -42,9 +42,9 @@ export function CatalogPage() {
   return (
     <main id="main-content" className="flex min-h-[calc(100vh-64px)] flex-col bg-[var(--surface-canvas)] text-[var(--text-primary)]">
       {/* Light & Dark Hero */}
-      <section className="border-b border-[var(--border-subtle)] bg-gradient-to-b from-[var(--surface-1)] to-[var(--surface-canvas)]">
+      <section className="border-b border-[var(--border-subtle)] bg-[var(--surface-1)] dark:bg-gradient-to-b dark:from-violet-950/35 dark:via-[var(--surface-1)] dark:to-[var(--surface-canvas)]">
         <div className="mx-auto max-w-5xl px-4 pt-10 sm:px-6 sm:pt-14">
-          <h1 className="mb-2 text-3xl font-bold tracking-tight text-[var(--text-primary)] sm:mb-3 sm:text-5xl dark:bg-gradient-to-b dark:from-amber-50 dark:to-purple-400 dark:bg-clip-text dark:text-transparent">
+          <h1 className="mb-2 bg-gradient-to-b from-stone-900 to-violet-700 bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:mb-3 sm:text-5xl dark:from-amber-50 dark:to-purple-400">
             {BRAND.name}
           </h1>
           <p className="max-w-2xl text-base text-[var(--text-secondary)] sm:text-lg">
@@ -56,7 +56,7 @@ export function CatalogPage() {
             <div className="flex min-w-0 gap-6 overflow-x-auto sm:gap-8" role="tablist">
               {(
                 [
-                  { id: 'all', label: BRAND.shortName },
+                  { id: 'all', label: 'All Courses' },
                   { id: 'bookmarked', label: 'Bookmarked' },
                   { id: 'in-progress', label: 'In Progress' },
                 ] as const
@@ -95,7 +95,9 @@ export function CatalogPage() {
             <p className="mb-5 text-xs text-[var(--text-secondary)]">
               {courses.length === 0
                 ? 'Create your own college course tree or restore the default sample courses.'
-                : 'Open any course tree to start tracking lessons or click the bookmark icon on a card.'}
+                : activeTab === 'bookmarked'
+                  ? 'Click the bookmark icon on any course card to save it here for quick access.'
+                  : 'Open any course tree and start tracking lessons to see it here.'}
             </p>
             {courses.length === 0 && (
               <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -153,14 +155,14 @@ export function CatalogPage() {
             <button
               type="button"
               onClick={() => setBackupModalOpen(true)}
-              className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent-purple)]"
+              className="link-dotted inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent-purple)]"
             >
               <Download className="h-3.5 w-3.5" />
               Backup &amp; Restore Progress
             </button>
             <Link
               to="/docs/data-formats"
-              className="font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent-purple)]"
+              className="link-dotted font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent-purple)]"
             >
               Data formats →
             </Link>

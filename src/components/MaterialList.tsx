@@ -1,18 +1,29 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import {
   AlertCircle,
   Clock,
   ExternalLink,
   Eye,
   FileText,
-  Star,
 } from 'lucide-react';
-import { openStoredFile } from '@/lib/fileStore';
-import { formatBytes } from '@/lib/materialValidation';
+import { BRAND } from '@/config/brand';
+import { resolveEmbedUrl } from '@/lib/embedResolver';
+import { openStoredFile } from '@/lib/openStoredFile';
+import { formatBytes, normalizeSafeHttpUrl } from '@/lib/materialValidation';
 import type { AssessmentScoreRecord } from '@/lib/storage/types';
 import { useProgress } from '@/store/useProgressStore';
 import type { LessonResource, StoredFileRef } from '@/types/course';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ModalLoadingFallback } from '@/components/ModalLoadingFallback';
+import { RecommendedGroupBox } from '@/components/RecommendedGroupBox';
 import { ResourceBadge } from '@/components/ResourceBadge';
+import { EmptyState } from '@/components/ui/EmptyState';
+
+const MaterialViewerModal = lazy(() =>
+  import('@/components/viewer/MaterialViewerModal').then((m) => ({
+    default: m.MaterialViewerModal,
+  }))
+);
 
 interface MaterialListProps {
   resources: LessonResource[];
@@ -27,21 +38,6 @@ interface MaterialListProps {
 function useOptionalProgress() {
   try {
     return useProgress();
-  } catch {
-    return null;
-  }
-}
-
-function isSafeHttpUrl(rawUrl?: string): string | null {
-  if (!rawUrl) return null;
-  const trimmed = rawUrl.trim();
-  if (!/^https?:\/\//i.test(trimmed)) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return trimmed;
-    }
-    return null;
   } catch {
     return null;
   }
@@ -62,6 +58,12 @@ export function MaterialList({
 }: MaterialListProps) {
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [pendingExternalLink, setPendingExternalLink] = useState<{
+    title: string;
+    url: string;
+  } | null>(null);
+  const [standaloneViewerResource, setStandaloneViewerResource] =
+    useState<LessonResource | null>(null);
   const progress = useOptionalProgress();
 
   const handleOpenFile = async (file: StoredFileRef) => {
@@ -80,11 +82,7 @@ export function MaterialList({
   };
 
   if (resources.length === 0) {
-    return (
-      <p className="dashed-box rounded-lg border-slate-300 p-4 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-        {emptyText}
-      </p>
-    );
+    return <EmptyState>{emptyText}</EmptyState>;
   }
 
   const recommendedResources = resources.filter((r) => Boolean(r.recommended));
@@ -99,7 +97,7 @@ export function MaterialList({
   };
 
   const rowBaseClass =
-    'group flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-[var(--surface-hover)]';
+    'group flex w-full cursor-pointer items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-[var(--surface-hover)]';
 
   const renderResourceItem = (res: LessonResource, idx: number) => {
     if (res.assessment) {
@@ -128,7 +126,7 @@ export function MaterialList({
               <span
                 className={`min-w-[140px] flex-1 truncate text-sm font-medium text-[var(--text-primary)] ${
                   onOpenAssessment
-                    ? 'underline decoration-[var(--border-strong)] underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)]'
+                    ? 'underline decoration-[var(--border-strong)]/70 underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)] group-hover:decoration-dotted group-hover:decoration-[1.5px]'
                     : ''
                 }`}
               >
@@ -188,7 +186,7 @@ export function MaterialList({
           >
             <ResourceBadge kind={res.kind} />
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <span className="min-w-[140px] flex-1 truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)]">
+              <span className="min-w-[140px] flex-1 truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)]/70 underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)] group-hover:decoration-dotted group-hover:decoration-[1.5px]">
                 {res.title}
               </span>
               <div
@@ -217,7 +215,7 @@ export function MaterialList({
       );
     }
 
-    const safeUrl = isSafeHttpUrl(res.url);
+    const safeUrl = normalizeSafeHttpUrl(res.url);
     if (!safeUrl) {
       return (
         <li key={`invalid-${res.title}-${idx}`}>
@@ -238,18 +236,19 @@ export function MaterialList({
     }
 
     const displayUrl = formatDisplayUrl(safeUrl);
+    const resolved = resolveEmbedUrl(safeUrl);
 
-    if (onOpenMaterialViewer) {
+    if (resolved.kind === 'external') {
       return (
         <li key={`${safeUrl}-${idx}`}>
           <button
             type="button"
-            onClick={() => onOpenMaterialViewer(res)}
+            onClick={() => setPendingExternalLink({ title: res.title, url: safeUrl })}
             className={rowBaseClass}
           >
             <ResourceBadge kind={res.kind} />
             <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-              <span className="min-w-0 w-full truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)] sm:w-auto sm:flex-1">
+              <span className="min-w-0 w-full truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)]/70 underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)] group-hover:decoration-dotted group-hover:decoration-[1.5px] sm:w-auto sm:flex-1">
                 {res.title}
               </span>
               <span
@@ -272,15 +271,20 @@ export function MaterialList({
 
     return (
       <li key={`${safeUrl}-${idx}`}>
-        <a
-          href={safeUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          onClick={() => {
+            if (onOpenMaterialViewer) {
+              onOpenMaterialViewer(res);
+            } else {
+              setStandaloneViewerResource(res);
+            }
+          }}
           className={rowBaseClass}
         >
           <ResourceBadge kind={res.kind} />
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)]">
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+            <span className="min-w-0 w-full truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)]/70 underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)] group-hover:decoration-dotted group-hover:decoration-[1.5px] sm:w-auto sm:flex-1">
               {res.title}
             </span>
             <span
@@ -296,7 +300,7 @@ export function MaterialList({
             data-testid="external-resource-icon"
             className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)] group-hover:text-[var(--accent-purple)]"
           />
-        </a>
+        </button>
       </li>
     );
   };
@@ -318,20 +322,11 @@ export function MaterialList({
         className="overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-1)]"
       >
         {recommendedResources.length > 0 && (
-          <div
-            data-testid="recommended-resources-container"
-            className="recommended-group-box m-2 overflow-hidden rounded-md"
-          >
-            <div className="flex items-center gap-1.5 border-b border-[var(--recommended-border)]/40 px-3 py-1.5">
-              <Star className="h-3.5 w-3.5 shrink-0 fill-current text-[var(--recommended-accent)]" />
-              <h4 className="text-xs font-semibold tracking-wide text-[var(--recommended-accent)] uppercase">
-                Recommended
-              </h4>
-            </div>
+          <RecommendedGroupBox testId="recommended-resources-container">
             <ul className="divide-y divide-[var(--border-subtle)]">
               {recommendedResources.map((res, idx) => renderResourceItem(res, idx))}
             </ul>
-          </div>
+          </RecommendedGroupBox>
         )}
 
         {regularResources.length > 0 && (
@@ -346,6 +341,36 @@ export function MaterialList({
           </ul>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingExternalLink)}
+        variant="external"
+        title={`Leaving ${BRAND.shortName}?`}
+        description={
+          pendingExternalLink
+            ? `You are about to open "${pendingExternalLink.title}" in a new browser tab outside ${BRAND.shortName}.`
+            : ''
+        }
+        targetUrl={pendingExternalLink?.url}
+        confirmLabel="Open in new tab"
+        onConfirm={() => {
+          if (pendingExternalLink) {
+            window.open(pendingExternalLink.url, '_blank', 'noopener,noreferrer');
+          }
+          setPendingExternalLink(null);
+        }}
+        onCancel={() => setPendingExternalLink(null)}
+      />
+
+      {!onOpenMaterialViewer && standaloneViewerResource && (
+        <Suspense fallback={<ModalLoadingFallback />}>
+          <MaterialViewerModal
+            isOpen={true}
+            resource={standaloneViewerResource}
+            onClose={() => setStandaloneViewerResource(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
