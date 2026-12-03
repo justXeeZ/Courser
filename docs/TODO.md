@@ -1,40 +1,43 @@
 ## Goals
-1. [x] Finish the ongoing auddit and final polish
+1. [x] Finish the ongoing audit and final polish
 2. [x] Export/import courses containing uploaded files as a `.zip` archive with a defined hierarchy (`course.json` referencing attached files, keeping the 50 MB JSON limit on `course.json`, no legacy base64 backward compatibility; assessments stay as `.assessment.json`)
 3. [ ] Let the user be able to edit notes, and allow note blocks to render LaTeX
-4. [ ] Prepare GDrive folders for the premade courses
-5. [ ] Implement optional login for sync
-6. [ ] `Scheduler` _New Feature_
-7. [ ] `Stacks` _New Feature_
-8. [ ] the WHOLE app should support arabic translation, with english being the default language
+4. [ ] Prepare Google Drive folders for the premade courses
+5. [ ] Add tutorial pop-up cards through out the whole app
+6. [ ] Implement optional login for sync through Google (oauth for progress sync & user's google drive for their personal files hosting)
+7. [ ] Add support for Arabic translation, with English being the default display language
+8. [ ] `Scheduler` _New Feature_
+9. [ ] `Stacks` _New Feature_
+10. [ ] Update app's logo (_and potentially change our brand name_)
+11. [ ] Continue fixing bugs and design inconsistencies
 
 ## PM notes
 _[I] Issue . [C] Change . [B] Bug . [A] Add . [Q] Question to agent_
-- [C] make supplement nodes bg on hover darker to match the bg change from ligther to darker in chapters and sublessons nodes
+- [C] make supplement nodes bg on hover darker to match the bg change from lighter to darker in chapters and sublessons nodes
 - [I] in assessments, when a filter (e.g. unsolved) is applied and doesn't have any entries, the container should display the empty dashed container with the text "No [unsolved] questions" similar to the container of "No materials attached to this supplement yet." (use a shared component for empty containers, are you doing that already?)
 - [I] the mouse indicator doesn't change to pointer when hovering over links in custom fields in supplement drawers
 - [C] in supplements custom fields in supplement drawers, the link custom field title shouldn't get underlined when hovering over the field, only the link
 - [Q] make link underlines on hover dotted instead of straight underlines globally (in supplement custom fields links, in materials external sources and all other links), so how should idle links appear? this change adds personality to the app, but does it improve UX?  
 - [I] there's a wierd one-button-width gab between moveup and movedown buttons in edit mode
 - [I] the tab button doesn't navigate in the correct order in added material edit container and added custom fields edit container (how the container fields are displayed SHOULD NOT change in both desktop and mobile views)
-- [A] from now on, test changes against tablet view wdiths as well (you are doing that already aren't you?)
-- [B] when making edits to course, and clicking the back button, then clicking "Discard Edits" from the modal, the "404 -- Page Not Found, Back to All Courses" container shows instead of just returning to the course, and an extra "Courser/" is injected to the link. same bug behaviour happens when clicking "Save and Leave" button plus it doesn't even save
+- [A] from now on, test changes against tablet view widths as well (you are doing that already aren't you?)
+- [B] when making edits to course, and clicking the back button, then clicking "Discard Edits" from the modal, the "404 -- Page Not Found, Back to All Courses" container shows instead of just returning to the course, and an extra "Courser/" is injected to the link. same bug behavior happens when clicking "Save and Leave" button plus it doesn't even save
 - [I] the expandable tool bar in course view in mobile view has quite large gabs between the tool's buttons, which results in the tool bar expanding into a new line
 - [I] the buttons in confirm leave from course edit modal can fit in one line in mobile view, they still span 2 lines, fix that with keeping the desktop view untouched
 - [C] change the LLM prompt in data formats page to order the AI to put the generated JSON course in a JSON file instead of dumping it in the chat
 - [C] make the JSON and code blocks in data formats page (and globally) color coded like in text editors (this is just a semantic UI change)
-- [C] in course cards in course catalogue page, the delete button gits a bg on hover, which doesn't match its sibling edit and book mark buttons, keeping the change of the icon's color is enough. this raises a question, the current behaviour of this specific delete button is because it's a shared component, and this is its behaviour across all instances including in course edit mode right? why the edit and bookmarks buttons don't have that bg change on hover as well? aren't they shared components?? what's better for code quality and hygeine, should these 3 buttons be shared components or copied jsx because they are slightly different from their siblings in course edit mode??
+- [C] in course cards in course catalogue page, the delete button gits a bg on hover, which doesn't match its sibling edit and book mark buttons, keeping the change of the icon's color is enough. this raises a question, the current behavior of this specific delete button is because it's a shared component, and this is its behavior across all instances including in course edit mode right? why the edit and bookmarks buttons don't have that bg change on hover as well? aren't they shared components?? what's better for code quality and hygiene, should these 3 buttons be shared components or copied jsx because they are slightly different from their siblings in course edit mode??
 - [A] add a category of "Playlist" in materials categories and give it the current red fill of the category "Course", choose another color for course, and switch between the colors of "Video" and "Audio" categories. make sure these changes reflect in all instances where these categories appear
 - [A] add custom scroll bars globally in our app, to overwrite the browser's scroll bar which might break our proprietary design cohesion
 - [C] assessment modal window should have a fixed height instead of an elastic height that changes according to the modal's amount of content, the modal height change when navigating between questions can be distracting 
 
-* [C] Improve some modal windows (e.g. material view video player controls, audio visualiser and controls in material view audio player, misleading text about disabling hints checking answers "until" submision in exam assessment modal window)
+* [C] Improve some modal windows (e.g. material view video player controls, audio visualizer and controls in material view audio player, misleading text about disabling hints checking answers "until" submission in exam assessment modal window)
 * [A] pptx and docx and other important formats do not play natively in the material viewer, we need to add support for them
 * [I] a lot of PDFs don't load in the native viewer
 * [I][Q] Quick flicker when hovering over "Data Formats" link (are there hover triggers fighting over this link?)
 * [I] arrow design mismatch between "All Courses", "Data Formats" and "All Courses" from data formats page
 * [C] "Course" category in material categories have a good orange color in darkmode, but it's light mode orange is more of red and competes with "Playlist" red
-* [I] very small gaps between collapsable tool bar buttons in mobile view compared to the gap between the bookmark button and collapse/uncollapse button, the gaps should be unified, the gap between bookmark and collapse buttons is the superior
+* [I] very small gaps between collapsible tool bar buttons in mobile view compared to the gap between the bookmark button and collapse/uncollapse button, the gaps should be unified, the gap between bookmark and collapse buttons is the superior
 * [C] the "include uploaded material" checkbox should be removed when there are no uploaded materials
 
 ## better PM notes
