@@ -97,6 +97,9 @@ describe('materialValidation', () => {
     expect(suggestResourceKind('podcast.mp3')).toBe('audio');
     expect(suggestResourceKind('voice-note.wav')).toBe('audio');
     expect(suggestResourceKind('lecture-audio.m4a')).toBe('audio');
+    expect(suggestResourceKind('lectures.m3u8')).toBe('playlist');
+    expect(suggestResourceKind('series.m3u')).toBe('playlist');
+    expect(suggestResourceKind('radio.pls')).toBe('playlist');
     expect(suggestResourceKind('starter.zip')).toBe('lab');
     expect(suggestResourceKind('analysis.ipynb')).toBe('lab');
     expect(suggestResourceKind('solution.py')).toBe('lab');
@@ -107,6 +110,7 @@ describe('materialValidation', () => {
   });
 
   it('provides expected extensions and hints for every ResourceKind', () => {
+    expect(EXPECTED_EXTENSIONS_BY_KIND.playlist).toContain('.m3u8');
     for (const kind of ResourceKindSchema.options) {
       expect(EXPECTED_EXTENSIONS_BY_KIND[kind].length).toBeGreaterThan(0);
       expect(getExpectedExtensionsHint(kind)).toContain(EXPECTED_EXTENSIONS_BY_KIND[kind][0]);

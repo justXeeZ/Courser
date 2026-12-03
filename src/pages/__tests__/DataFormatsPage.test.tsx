@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { LLM_AUTHORING_PROMPT } from '@/data/dataFormatsContent';
+import { LLM_AUTHORING_PROMPT, LLM_EXAM_PROMPT } from '@/data/dataFormatsContent';
 import { DataFormatsPage } from '@/pages/DataFormatsPage';
 import { RESOURCE_BADGE_STYLES } from '@/lib/theme';
 
@@ -100,11 +100,34 @@ describe('DataFormatsPage', () => {
     expect(screen.getByText(/or a trackable supplement ID\./i)).toBeInTheDocument();
 
     expect(LLM_AUTHORING_PROMPT).toContain('Courser ".course.json" export envelope');
+    expect(LLM_AUTHORING_PROMPT).toContain('downloadable .course.json file');
     expect(LLM_AUTHORING_PROMPT).not.toContain('College Course Trees');
     expect(LLM_AUTHORING_PROMPT).toContain('7. LaTeX & Strict rules:');
     expect(LLM_AUTHORING_PROMPT).toContain(
       'All chapter, lesson, and supplement IDs share ONE uniqueness namespace and must start with "<prefix>-".'
     );
+    expect(LLM_EXAM_PROMPT).toContain('downloadable .assessment.json file');
+    expect(LLM_EXAM_PROMPT).toContain('college-assessment');
+    expect(LLM_EXAM_PROMPT).not.toContain('estimatedMinutes');
+  });
+
+  it('renders syntax-highlighted JSON CodeBlocks using semantic --syntax-* tokens without hardcoded slate or hex leaks', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <DataFormatsPage />
+      </MemoryRouter>
+    );
+
+    const keySpans = container.querySelectorAll('pre code span.text-\\[var\\(--syntax-key\\)\\]');
+    const stringSpans = container.querySelectorAll('pre code span.text-\\[var\\(--syntax-string\\)\\]');
+    expect(keySpans.length).toBeGreaterThan(0);
+    expect(stringSpans.length).toBeGreaterThan(0);
+
+    const codeElements = Array.from(container.querySelectorAll('pre, pre *'));
+    for (const el of codeElements) {
+      const cls = el.getAttribute('class') ?? '';
+      expect(cls).not.toMatch(/\bslate-|\bbg-white\b|#(?:[0-9a-fA-F]{3,8})\b/);
+    }
   });
 
   it('uses shared Button (with 44px mobile hit target) and useCopyToClipboard with 2000ms reset and execCommand fallback', async () => {

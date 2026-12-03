@@ -36,31 +36,31 @@ _[I] Issue . [C] Change . [B] Bug . [A] Add . [Q] Question to agent_
 
 _[I] Issue · [C] Change · [B] Bug · [A] Add · [Q] Question to agent_
 
-### Batch 1 — Course Edit Exit & Save Bug *(Model: Neon Orchestrator — Medium)*
-- [B] Fix two bugs when exiting Course Edit mode via the Back button confirmation modal: clicking **"Discard Edits"** shows the `"404 -- Page Not Found, Back to All Courses"` screen and injects a duplicate `Courser/` segment into the URL instead of returning to the course; clicking **"Save and Leave"** triggers the same duplicate `Courser/` 404 screen and fails to save the pending edits. Both actions should behave as labeled and return cleanly to the active course.
+~~### Batch 1 — Course Edit Exit & Save Bug *(Model: Neon Orchestrator — Medium)*~~
+~~- [B] Fix two bugs when exiting Course Edit mode via the Back button confirmation modal: clicking **"Discard Edits"** shows the `"404 -- Page Not Found, Back to All Courses"` screen and injects a duplicate `Courser/` segment into the URL instead of returning to the course; clicking **"Save and Leave"** triggers the same duplicate `Courser/` 404 screen and fails to save the pending edits. Both actions should behave as labeled and return cleanly to the active course.~~
 
-### Batch 2 — Material Categories & Color Remapping *(Model: Hydrogen — High)*
-- [A][C] Add a `"Playlist"` category to material categories and remap category colors globally wherever they are defined or rendered: give `"Playlist"` the red fill currently used by `"Course"`, assign a new cohesive color to `"Course"`, and swap the colors of `"Video"` and `"Audio"`.
+~~### Batch 2 — Material Categories & Color Remapping *(Model: Hydrogen — High)*~~
+~~- [A][C] Add a `"Playlist"` category to material categories and remap category colors globally wherever they are defined or rendered: give `"Playlist"` the red fill currently used by `"Course"`, assign a new cohesive color to `"Course"`, and swap the colors of `"Video"` and `"Audio"`.~~
 
-### Batch 3 — Hover States & Global Link Styling *(Model: Hydrogen — Medium)*
-- [C] Darken the hover background of **supplement nodes** so their light-to-dark hover transition matches **chapter** and **sublesson** nodes.
-- [I] Show a pointer cursor when hovering over links inside custom fields in **supplement drawers**.
-- [I] In **supplement drawers**, hovering over a link custom field should underline only the link itself, not the field's title/label.
-- [Q][C] We want links globally (supplement custom field links, material external sources, and all other links) to use a **dotted underline on hover** instead of a solid underline. Before applying this, answer: (1) how should idle (non-hovered) links appear to pair well with it, and (2) while this adds personality, does it improve or hurt UX?
+~~### Batch 3 — Hover States & Global Link Styling *(Model: Hydrogen — Medium)*~~
+~~- [C] Darken the hover background of **supplement nodes** so their light-to-dark hover transition matches **chapter** and **sublesson** nodes.~~
+~~- [I] Show a pointer cursor when hovering over links inside custom fields in **supplement drawers**.~~
+~~- [I] In **supplement drawers**, hovering over a link custom field should underline only the link itself, not the field's title/label.~~
+~~- [Q][C] We want links globally (supplement custom field links, material external sources, and all other links) to use a **dotted underline on hover** instead of a solid underline. Before applying this, answer: (1) how should idle (non-hovered) links appear to pair well with it, and (2) while this adds personality, does it improve or hurt UX?~~
 
-### Batch 4 — Edit Mode Layout, Tab Order & Responsive Polish *(Model: Hydrogen — High)*
-- [I] In **course edit mode in mobile views** reduce the excessive gaps between between the **Move Up** and **Move Down** buttons in.
-- [I][Q] In **course view on mobile views**, reduce the excessive gaps between buttons in the expandable toolbar so it stays on one line instead of wrapping onto a second line. and investigate the reason behind this wide gaps between buttons specifically in mobile view issue.
-- [I] Fix the `Tab` key navigation order inside the **added material edit container** and **added custom fields edit container** so focus moves logically through fields, **without changing how fields are visually displayed** in either desktop or mobile views.
-- [I] In the **Confirm Leave** modal (from course edit mode), fit the action buttons onto **one line on mobile** (gracefully without force) while keeping the **desktop layout untouched**.
-- [A][Q] Are you already testing UI changes against **tablet viewport widths**? Going forward, include tablet widths in your responsive checks alongside desktop and mobile.
+~~### Batch 4 — Edit Mode Layout, Tab Order & Responsive Polish *(Model: Hydrogen — High)*~~
+~~- [I] In **course edit mode in mobile views** reduce the excessive gaps between between the **Move Up** and **Move Down** buttons in.~~
+~~- [I][Q] In **course view on mobile views**, reduce the excessive gaps between buttons in the expandable toolbar so it stays on one line instead of wrapping onto a second line. and investigate the reason behind this wide gaps between buttons specifically in mobile view issue.~~
+~~- [I] Fix the `Tab` key navigation order inside the **added material edit container** and **added custom fields edit container** so focus moves logically through fields, **without changing how fields are visually displayed** in either desktop or mobile views.~~
+~~- [I] In the **Confirm Leave** modal (from course edit mode), fit the action buttons onto **one line on mobile** (gracefully without force) while keeping the **desktop layout untouched**.~~
+~~- [A][Q] Are you already testing UI changes against **tablet viewport widths**? Going forward, include tablet widths in your responsive checks alongside desktop and mobile.~~
 
-### Batch 5 — Shared Component Consistency Audit *(Model: Hydrogen — High)*
-- [C] Give the **assessment modal** a consistent fixed height (with internal scrolling when content overflows) instead of dynamically resizing to fit each question, preventing distracting height jumps when navigating between questions.
-- [I][Q] In **Assessments**, when an active filter (e.g., `unsolved`) returns no entries, display the dashed empty-state container with `"No [filter] questions"` (matching the `"No materials attached to this supplement yet."` container). Are you already using a shared empty-state component for these? If not, use one.
-- [C][Q] On **course cards in the Course Catalogue page**, remove the hover background from the **Delete** button so it matches its sibling **Edit** and **Bookmark** buttons (changing only the icon color on hover to red -as it currently does- is enough). Answer first: (1) does the Delete button have this hover background because it is a shared component also used in Course Edit mode, (2) if so, why don't the Edit and Bookmark buttons share that behavior, aren't they shared components? and (3) for code quality and hygiene, should these three buttons be shared components or kept separate where they differ from Course Edit mode?
+~~### Batch 5 — Shared Component Consistency Audit *(Model: Hydrogen — High)*~~
+~~- [C] Give the **assessment modal** a consistent fixed height (with internal scrolling when content overflows) instead of dynamically resizing to fit each question, preventing distracting height jumps when navigating between questions.~~
+~~- [I][Q] In **Assessments**, when an active filter (e.g., `unsolved`) returns no entries, display the dashed empty-state container with `"No [filter] questions"` (matching the `"No materials attached to this supplement yet."` container). Are you already using a shared empty-state component for these? If not, use one.~~
+~~- [C][Q] On **course cards in the Course Catalogue page**, remove the hover background from the **Delete** button so it matches its sibling **Edit** and **Bookmark** buttons (changing only the icon color on hover to red -as it currently does- is enough). Answer first: (1) does the Delete button have this hover background because it is a shared component also used in Course Edit mode, (2) if so, why don't the Edit and Bookmark buttons share that behavior, aren't they shared components? and (3) for code quality and hygiene, should these three buttons be shared components or kept separate where they differ from Course Edit mode?~~
 
-### Batch 6 — Data Formats & Global Visual Polish *(Model: Hydrogen — Medium)*
-- [C] Update the **LLM prompt on the Data Formats page** to instruct the AI to output the generated course JSON as a `.json` file rather than dumping it directly in the chat.
-- [A] Add editor-style color-coded syntax highlighting to JSON and code blocks on the **Data Formats page** and **globally** (semantic UI enhancement only, consistent with the app's theme).
-- [A] Add custom **global scrollbars** across major browsers to replace default browser scrollbars and maintain design cohesion.
+~~### Batch 6 — Data Formats & Global Visual Polish *(Model: Hydrogen — Medium)*~~
+~~- [C] Update the **LLM prompt on the Data Formats page** to instruct the AI to output the generated course JSON as a `.json` file rather than dumping it directly in the chat.~~
+~~- [A] Add editor-style color-coded syntax highlighting to JSON and code blocks on the **Data Formats page** and **globally** (semantic UI enhancement only, consistent with the app's theme).~~
+~~- [A] Add custom **global scrollbars** across major browsers to replace default browser scrollbars and maintain design cohesion.~~

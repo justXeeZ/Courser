@@ -237,13 +237,16 @@ describe('CatalogPage & CourseCard', () => {
     expect(within(guideCardContainer).getByText('Year 1 · 1st Semester')).toHaveClass(
       'whitespace-nowrap'
     );
-    for (const btn of [
-      within(guideCardContainer).getByRole('link', { name: /Edit Quick Start/i }),
-      within(guideCardContainer).getByRole('button', { name: /Delete Quick Start/i }),
-      within(guideCardContainer).getByRole('button', { name: /Bookmark Quick Start/i }),
-    ]) {
-      expect(btn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
+    const editBtn = within(guideCardContainer).getByRole('link', { name: /Edit Quick Start/i });
+    const deleteBtn = within(guideCardContainer).getByRole('button', { name: /Delete Quick Start/i });
+    const bookmarkBtn = within(guideCardContainer).getByRole('button', { name: /Bookmark Quick Start/i });
+
+    for (const btn of [editBtn, deleteBtn, bookmarkBtn]) {
+      expect(btn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]', 'cursor-pointer');
     }
+    expect(deleteBtn.className).toContain('hover:text-[var(--status-danger-text)]');
+    expect(deleteBtn.className).not.toContain('hover:bg-[var(--status-danger-bg)]');
+    expect(deleteBtn.className).not.toContain('focus-visible:bg-[var(--status-danger-bg)]');
     const pctText = within(guideCardContainer).getByText(/%$/);
     expect(pctText).toHaveClass('text-[var(--accent-purple-text)]');
   });

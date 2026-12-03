@@ -9,10 +9,12 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
 ### UI Primitives (`src/components/ui/`)
 | Component / Module | Path | Purpose & Usage Notes |
 |---|---|---|
-| `Button` | `src/components/ui/Button.tsx` | Semantic button primitive (`primary`, `secondary`, `solid`, `danger-solid`; sizes `xs`, `sm`, `md`; optional `touchTarget44`). |
-| `DangerButton` | `src/components/ui/DangerButton.tsx` | Semantic danger-outline delete/remove button (`--status-danger-*` / `--danger-solid-*`; sizes `xs`, `sm`, `md`; optional `touchTarget44`). |
+| `Button` | `src/components/ui/Button.tsx` | Semantic button primitive (`primary`, `secondary`, `solid`, `danger-solid`; sizes `xs`, `sm`, `md`; optional `touchTarget44`, `touchTargetCompact`). |
+| `DangerButton` | `src/components/ui/DangerButton.tsx` | Semantic danger-outline delete/remove button (`--status-danger-*` / `--danger-solid-*`; sizes `xs`, `sm`, `md`; optional `touchTarget44`, `touchTargetCompact`). |
+| `EmptyState` | `src/components/ui/EmptyState.tsx` | Shared `.dashed-box` empty-state container (`text-[var(--text-muted)]`, optional `role="status"`), used in `MaterialList` and `AssessmentResultsPhase`. |
+| `CodeBlock` | `src/components/ui/CodeBlock.tsx` | Syntax-highlighted `<pre><code>` viewer backed by `syntaxHighlight.ts` and `--syntax-*` tokens (`--surface-inset`, `--border-subtle`), used in `DataFormatsSections`. |
 | `FormField` | `src/components/ui/FormField.tsx` | Standard form field wrapper (`<label>`, optional `headerRight`, hint, and `role="alert"` inline error). |
-| `buttonStyles` | `src/components/ui/buttonStyles.ts` | Exports `TOUCH_TARGET_44_CLASS` (`44×44px` `< sm` `::after` hit area), `buttonClass`, `dangerButtonClass`, and variant/size types. |
+| `buttonStyles` | `src/components/ui/buttonStyles.ts` | Exports `TOUCH_TARGET_44_CLASS` (`44×44px` `< sm` `::after` hit area), `TOUCH_TARGET_COMPACT_CLASS` (`-inset-x-0.5` × `44px` `< sm` compact hit strip), `buttonClass`, `dangerButtonClass`, `ghostIconButtonClass` (`neutral` / `danger` / `purple` icon-only actions without hover background fills), and variant/size/tone types. |
 | `formFieldStyles` | `src/components/ui/formFieldStyles.ts` | Exports `fieldInputClass` (`xs` / `sm`, `hasError` state, `--surface-inset` / `--border-strong` / `--border-focus`). |
 
 ### App Shell, Navigation & Catalog
@@ -22,7 +24,7 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
 | `ErrorBoundary` | `src/components/ErrorBoundary.tsx` | Root React error fallback wrapping `<App />` in `src/main.tsx`. |
 | `CourseNotFoundView` | `src/components/CourseNotFoundView.tsx` | Shared semantic not-found state used by `CoursePage`, `CourseEditorPage`, and `NotFoundPage` (`*` route). |
 | `NotFoundPage` | `src/pages/NotFoundPage.tsx` | 404 fallback route (`*` in `src/App.tsx`) wrapping `CourseNotFoundView`. |
-| `CourseCard` | `src/components/CourseCard.tsx` | Catalog card with neutral `course.code` badge, `formatCourseTerm`, counts, progress bar (`1%–99%` purple, `100%` green), and Edit/Delete/Bookmark actions in the top row. |
+| `CourseCard` | `src/components/CourseCard.tsx` | Catalog card with neutral `course.code` badge, `formatCourseTerm`, counts, progress bar (`1%–99%` purple, `100%` green), and icon-only `ghostIconButtonClass` Edit/Delete/Bookmark actions in the top row. |
 | `SearchModal` | `src/components/SearchModal.tsx` | Global `Ctrl/Cmd+K` and `/` command palette searching courses, departments, chapters, lessons, and supplements inside `ModalShell`. |
 | `ModalShell` | `src/components/ModalShell.tsx` | Shared modal backdrop (`--backdrop-modal`), surface card, `useDialogFocus` wiring, and `center`/`top` alignment. |
 | `ModalLoadingFallback` | `src/components/ModalLoadingFallback.tsx` | `<Suspense>` fallback overlay for lazy-loaded modals (`MaterialViewerModal`, `AssessmentRunnerModal`, `AssessmentBuilderModal`, `ImportCourseDialog`). |
@@ -32,14 +34,14 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
 ### Course Study Views & Drawers
 | Component | Path | Purpose & Usage Notes |
 |---|---|---|
-| `CourseHeader` | `src/components/CourseHeader.tsx` | Course page header with metadata pills, `Course Tree` / `Syllabus Checklist` tabs, and responsive action controls (`44×44px` mobile hit targets). |
+| `CourseHeader` | `src/components/CourseHeader.tsx` | Course page header with `.link-dotted` `All Courses` link, metadata pills, `Course Tree` / `Syllabus Checklist` tabs, `flex-nowrap` single-line mobile top row, and responsive action controls (`touchTargetCompact` on extra actions; `touchTarget44` / `TOUCH_TARGET_44_CLASS` on mobile toggle & bookmark). |
 | `ProgressStrip` | `src/components/ProgressStrip.tsx` | Completion summary (`% Done`: neutral `0%`, orange `1%–99%`, green `100%`), `ItemStatusBadge` counts, and status filter pills (`ProgressStatsBadges`, `StatusFilterPills`). |
 | `CourseTreeCanvas` | `src/components/CourseTreeCanvas.tsx` | Interactive memoized SVG roadmap (`EdgesLayer`, `ChapterNode`, `LessonNode`, `SupplementNode`, `renderContainerProgressBadge`) with zoom (`50%–250%`), `< sm` fit-to-width, pinch-to-zoom, 2D pointer panning, filter dimming, hover highlight, and status triggers. |
 | `ChecklistView` | `src/components/ChecklistView.tsx` | Linear collapsible syllabus checklist grouped by `ChecklistSpineCard` entries (chapters & spine supplements expanded by default). |
 | `ChecklistSpineCard` | `src/components/ChecklistSpineCard.tsx` | Shared collapsible spine entry card (`amber` / `teal`) used by `ChecklistView` for chapters and spine supplements. |
 | `ItemStatusBadge` | `src/components/ItemStatusBadge.tsx` | Exports `ItemStatusIcon` (`done` / `learning` / `skipped` / `todo`) and `ItemStatusBadge` (`Learning` / `Skipped` pills) shared across `ChecklistView`, `ChecklistSpineCard`, `DrawerChildList`, and `ProgressStrip`. |
 | `DrawerShell` | `src/components/DrawerShell.tsx` | `sm:max-w-[600px]` right slide-over dialog shell (`z-40` backdrop, `z-[45]` panel, `--backdrop-drawer`, `h-dvh`, header/body/footer slots, and `useDialogFocus`). |
-| `CourseItemDrawer` | `src/components/CourseItemDrawer.tsx` | Unified drawer for parent/leaf chapters, sub-lessons, spine parent supplements, and child/leaf supplements (`Materials` / `Overview` / `Notes` tabs, external custom link confirmation). |
+| `CourseItemDrawer` | `src/components/CourseItemDrawer.tsx` | Unified drawer for parent/leaf chapters, sub-lessons, spine parent supplements, and child/leaf supplements (`Materials` / `Overview` / `Notes` tabs, `.link-dotted` breadcrumbs, `cursor-pointer` + URL-only dotted hover underline on external custom links). |
 | `DrawerChildList` | `src/components/DrawerChildList.tsx` | Sub-lesson and child-supplement list inside `CourseItemDrawer` with inline `done` checkmark toggles and `ItemStatusIcon`. |
 | `DrawerNavFooter` | `src/components/DrawerNavFooter.tsx` | Sticky Prev/Next drawer footer and keyboard shortcut legend (`L`/`D`/`S`/`←`/`→`/`Esc`). |
 | `RecommendedPrerequisites` | `src/components/RecommendedPrerequisites.tsx` | Prerequisite navigation chips styled with the target item's accent tint (`--tag-*-bg/45` + `--tag-*-border`), `ChX` / `ChX · LY` tags, and status icon. |
@@ -52,46 +54,46 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
 |---|---|---|
 | `ResourceBadge` | `src/components/ResourceBadge.tsx` | Category pill for `LessonResource.kind` backed by `RESOURCE_BADGE_STYLES` (used in lists, modals, and `DataFormatsSections`). |
 | `RecommendedGroupBox` | `src/components/RecommendedGroupBox.tsx` | Shared `.recommended-group-box` + purple star container used in `MaterialList` and `MaterialsEditor`. |
-| `MaterialList` | `src/components/MaterialList.tsx` | Renders resource rows; pins `recommended: true` inside `RecommendedGroupBox`, shows `Best: XX%` scores, launches `ConfirmDialog` (`variant="external"`) for external links, and lazy-loads `MaterialViewerModal` / `AssessmentRunnerModal`. |
+| `MaterialList` | `src/components/MaterialList.tsx` | Renders resource rows (`cursor-pointer`, dotted title hover underlines) or `EmptyState`; pins `recommended: true` inside `RecommendedGroupBox`, shows `Best: XX%` scores, launches `ConfirmDialog` (`variant="external"`) for external links, and lazy-loads `MaterialViewerModal` / `AssessmentRunnerModal`. |
 | `RichMathText` | `src/components/RichMathText.tsx` | Safe mixed prose + KaTeX renderer using `tokenizeMathText`, `renderMathToHtml` (`trust: false`), and lazy-loaded `katex/dist/katex.min.css`. |
 | `MaterialViewerModal` | `src/components/viewer/MaterialViewerModal.tsx` | Lazy-loaded modal shell (`ModalShell`, `Fullscreen` `Escape` guard, `max-sm:gap-4` header toolbar) delegating to `ViewerEmbedContent` and `ViewerMediaContent`. |
-| `ViewerMediaContent` | `src/components/viewer/ViewerMediaContent.tsx` | Subcomponents `VideoPlayerView` (`bg-black` letterbox, speed controls), `AudioPlayerView`, `ImageViewerView` (zoom controls, `no-referrer`), and `TextFileView` (1 MB / 10k-line limit, wrap, copy). |
+| `ViewerMediaContent` | `src/components/viewer/ViewerMediaContent.tsx` | Subcomponents `VideoPlayerView` (`bg-black` letterbox, speed controls), `AudioPlayerView`, `ImageViewerView` (zoom controls, `no-referrer`), and `TextFileView` (1 MB / 10k-line limit, wrap, copy, syntax highlighting via `syntaxHighlight.ts`). |
 | `ViewerEmbedContent` | `src/components/viewer/ViewerEmbedContent.tsx` | Subcomponents `StoredFileView` (`sandbox="allow-downloads"` on PDFs) and `ExternalEmbedView` (YouTube/Vimeo `bg-black` letterbox + `allow=`, sandboxed Drive/Docs/OneDrive/SharePoint, non-embeddable `noopener noreferrer` fallback card). |
 | `QuestionHeaderImage` | `src/components/assessment/QuestionHeaderImage.tsx` | Shared IndexedDB image blob loader (`URL.revokeObjectURL` cleanup) + safe `http(s)://` `<img>` (`referrerPolicy="no-referrer"`) used by `QuestionEditorPane` and assessment runner phases. |
-| `AssessmentBuilderModal` | `src/components/assessment/AssessmentBuilderModal.tsx` | Lazy-loaded visual builder shell (`ModalShell`) coordinating `AssessmentSettingsBar`, `QuestionListSidebar`, and `QuestionEditorPane`. |
+| `AssessmentBuilderModal` | `src/components/assessment/AssessmentBuilderModal.tsx` | Lazy-loaded visual builder shell (`ModalShell` fixed height `h-[92dvh] sm:h-[min(90dvh,780px)]`) coordinating `AssessmentSettingsBar`, `QuestionListSidebar`, and `QuestionEditorPane`. |
 | `AssessmentSettingsBar` | `src/components/assessment/AssessmentSettingsBar.tsx` | Builder inline JSON import panel, Mode / TimeLimit / PassingScore / Shuffle controls, and instructions + live KaTeX preview. |
-| `QuestionListSidebar` | `src/components/assessment/QuestionListSidebar.tsx` | Left pane question list with Add, `ReorderButtons` (`max-sm:gap-6` row toolbar), Duplicate, and Delete. |
+| `QuestionListSidebar` | `src/components/assessment/QuestionListSidebar.tsx` | Left pane question list with Add, `ReorderButtons` (`max-sm:gap-1.5` row toolbar), Duplicate, and Delete. |
 | `QuestionEditorPane` | `src/components/assessment/QuestionEditorPane.tsx` | Right pane active question editor (Type/Points/ID, Prompt + Preview, Header Image + `QuestionHeaderImage`, `QuestionAnswerOptionsEditor`, Hint & Explanation + Previews). |
 | `QuestionAnswerOptionsEditor` | `src/components/assessment/QuestionAnswerOptionsEditor.tsx` | Answer options editor for `mcq`, `multi-select`, `true-false`, and `short-answer` questions. |
-| `AssessmentRunnerModal` | `src/components/assessment/AssessmentRunnerModal.tsx` | Lazy-loaded interactive exam/assignment player shell (`ModalShell` `max-h-[92dvh]`) coordinating Overview, Active, Review, and Results phases. |
-| `AssessmentOverviewPhase` | `src/components/assessment/AssessmentOverviewPhase.tsx` | Phase 1 Pre-Start Overview (mode, question count, points, time limit, passing threshold, instructions). |
+| `AssessmentRunnerModal` | `src/components/assessment/AssessmentRunnerModal.tsx` | Lazy-loaded interactive exam/assignment player shell (`ModalShell` fixed height `h-[92dvh] sm:h-[min(90dvh,780px)]`) coordinating Overview, Active, Review, and Results phases. |
+| `AssessmentOverviewPhase` | `src/components/assessment/AssessmentOverviewPhase.tsx` | Phase 1 Pre-Start Overview (mode, question count, points, time limit, passing threshold, instructions) with scrollable body and pinned footer inside fixed-height modal. |
 | `AssessmentActivePhase` | `src/components/assessment/AssessmentActivePhase.tsx` | Phase 2 Active Question View, progress bar, question navigator pills, `A`/`B`/`C` keycaps, Hint toggle, Flag, and sticky footer. |
 | `AssessmentReviewPhase` | `src/components/assessment/AssessmentReviewPhase.tsx` | Phase 3 Pre-Submit Review Screen rendering `RichMathText` on prompts and chosen answers. |
-| `AssessmentResultsPhase` | `src/components/assessment/AssessmentResultsPhase.tsx` | Phase 4 Submitted Results Screen with score badge, `All`/`Incorrect`/`Unanswered`/`Flagged` filter pills, and detailed question review. |
+| `AssessmentResultsPhase` | `src/components/assessment/AssessmentResultsPhase.tsx` | Phase 4 Submitted Results Screen with score badge, `All`/`Incorrect`/`Unanswered`/`Flagged` filter pills, `EmptyState` (`"No <filter> questions"`) on empty filter results, and detailed question review. |
 
 ### Course Editor (`src/components/editor/`) & Data Formats (`src/components/formats/`)
 | Component | Path | Purpose & Usage Notes |
 |---|---|---|
 | `EditorStickyBar` | `src/components/editor/EditorStickyBar.tsx` | Sticky top bar (`--surface-1`) with live breadcrumb (`Ch1 › Ch1 / L1`), `+ Add` dropdown (`Add Chapter` / `Add Supplement`), `Collapse all`, `Save`, and validation alert. |
-| `EditorCardHeader` | `src/components/editor/EditorCardHeader.tsx` | Shared sticky header (`--surface-editor-header`) for `primary` and `nested` cards across `amber`, `peach`, and `teal` accents (`max-sm:gap-6` mobile toolbar). |
+| `EditorCardHeader` | `src/components/editor/EditorCardHeader.tsx` | Shared sticky header (`--surface-editor-header`) for `primary` and `nested` cards across `amber`, `peach`, and `teal` accents (`max-sm:gap-1.5` mobile toolbar, `touchTargetCompact` delete button). |
 | `CourseMetadataSection` | `src/components/editor/CourseMetadataSection.tsx` | Course Metadata card (`data-edit-metadata="true"`, Code, Title, Department, Year, Semester radios, Credits, Slug, Description). |
 | `EditorPreviewPanel` | `src/components/editor/EditorPreviewPanel.tsx` | Live SVG preview card wrapping `<CourseTreeCanvas framed={false} ... />` with lazy rekeyed layout. |
-| `UnsavedChangesDialog` | `src/components/editor/UnsavedChangesDialog.tsx` | Unsaved changes `ModalShell` (`Keep Editing`, `Discard Edits`, `Save & Leave`). |
+| `UnsavedChangesDialog` | `src/components/editor/UnsavedChangesDialog.tsx` | Unsaved changes `ModalShell` (`Keep Editing`, `Discard Edits`, `Save & Leave` styled to fit on a single line on mobile). |
 | `ChapterEditorCard` | `src/components/editor/ChapterEditorCard.tsx` | Chapter form card (metadata, `From → To` week range via `weekRange.ts`, lessons, chapter supplements, materials, prerequisites). |
 | `LessonEditorCard` | `src/components/editor/LessonEditorCard.tsx` | Sub-lesson form card (title, summary, side, notes, materials, prerequisites, lesson child supplements). |
 | `SupplementEditorCard` | `src/components/editor/SupplementEditorCard.tsx` | Unified supplement editor supporting all 4 placements (`spine`, `spine-child`, `chapter`, `lesson`). |
-| `CustomFieldsEditor` | `src/components/editor/CustomFieldsEditor.tsx` | Typed custom fields (`text`, `link`, `badge`, `date`) editor for supplements (`max-sm:gap-6` mobile toolbar). |
+| `CustomFieldsEditor` | `src/components/editor/CustomFieldsEditor.tsx` | Typed custom fields (`text`, `link`, `badge`, `date`) editor for supplements (`max-sm:gap-1.5` mobile toolbar, CSS `order-*`/`sm:contents` preserving visual layout with logical `Tab` order). |
 | `DateFieldInput` | `src/components/editor/DateFieldInput.tsx` | Segmented auto-advancing `DD/MM/YYYY` date input. |
 | `MaterialsEditor` | `src/components/editor/MaterialsEditor.tsx` | Container for `RecommendedGroupBox` + regular material rows powered by `useMaterialsEditorState`, plus `ConfirmDialog` and lazy `AssessmentBuilderModal`. |
-| `MaterialRow` | `src/components/editor/MaterialRow.tsx` | Single material row UI (`max-sm:gap-6` toolbar, Link/Upload/Interactive mode toggle, `MaterialUploadDropzone`/`MaterialUploadPanel`, `MaterialInteractivePanel`). |
+| `MaterialRow` | `src/components/editor/MaterialRow.tsx` | Single material row UI (`max-sm:gap-1.5` toolbar, logical DOM `Tab` order via CSS `order-*`/`sm:contents`, Link/Upload/Interactive mode toggle, `MaterialUploadDropzone`/`MaterialUploadPanel`, `MaterialInteractivePanel`). |
 | `MaterialUploadPanel` | `src/components/editor/MaterialUploadPanel.tsx` | Exports `MaterialUploadDropzone` and `MaterialUploadPanel` (file metadata, extension hint, upload validation feedback). |
 | `MaterialInteractivePanel` | `src/components/editor/MaterialInteractivePanel.tsx` | Interactive exam/assignment summary, Builder trigger, inline `.assessment.json` import, and export trigger. |
 | `PrerequisitePicker` | `src/components/editor/PrerequisitePicker.tsx` | Collapsible grouped same-course prerequisite selector. |
-| `ReorderButtons` | `src/components/editor/ReorderButtons.tsx` | Up/Down square icon button pair (`44×44px` mobile hit target) used across `EditorCardHeader`, `CustomFieldsEditor`, `MaterialRow`, and `QuestionListSidebar`. |
+| `ReorderButtons` | `src/components/editor/ReorderButtons.tsx` | Up/Down square icon button pair (`TOUCH_TARGET_COMPACT_CLASS`, `max-sm:gap-1.5`) used across `EditorCardHeader`, `CustomFieldsEditor`, `MaterialRow`, and `QuestionListSidebar`. |
 | `ResourceKindSelect` | `src/components/editor/ResourceKindSelect.tsx` | Tag-colored `<select>` for `ResourceKind` using `RESOURCE_BADGE_STYLES`. |
 | `ImportCourseDialog` | `src/components/editor/ImportCourseDialog.tsx` | Lazy-loaded `.course.zip` / `.course.json` file upload (unified `Loaded:` + `Clear` bar) or JSON paste modal (`ModalShell`, 50 MB JSON guard) on `/editor/new`. |
 | `DataFormatsShared` | `src/components/formats/DataFormatsShared.tsx` | `CopyJsonButton` (`useCopyToClipboard`) and `SchemaTable` (`FieldRow[]`) for `DataFormatsPage`. |
-| `DataFormatsSections` | `src/components/formats/DataFormatsSections.tsx` | `OverviewSection`, `CourseJsonSection` (using `ResourceBadge`), `AssessmentJsonSection`, `ProgressBackupSection`, `ExamplesSection`, and `LlmPromptsSection`. |
+| `DataFormatsSections` | `src/components/formats/DataFormatsSections.tsx` | `OverviewSection`, `CourseJsonSection` (using `ResourceBadge`), `AssessmentJsonSection`, `ProgressBackupSection`, `ExamplesSection` (using `CodeBlock`), and `LlmPromptsSection`. |
 
 ---
 
@@ -131,13 +133,14 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
   - `assessmentBuilderUtils.ts`: Draft creation/normalization, question CRUD helpers, Zod issue formatting, header image upload, and JSON export/import helpers.
   - `assessmentGrading.ts`: Pure `isQuestionAnswered`, `gradeQuestion`, `gradeAssessment`, `shuffleArray`, and formatting helpers.
   - `courseZip.ts`: Streaming `.course.zip` archive builder & reader backed by lazy `@zip.js/zip.js` (`createCourseZipBlob`, `openCourseZipArchive`, `buildZipAttachmentPath`, `isSafeZipAttachmentPath`, `isSafeArchiveEntryPath`, `getZipCompressionLevel`).
+  - `syntaxHighlight.ts`: Zero-dependency lossless tokenizer (`detectCodeLanguage`, `tokenizeCodeLine`, `tokenizeCodeLines`, `SYNTAX_TOKEN_CLASS`, `CodeLanguage`, `SyntaxToken`) mapping JSON/code tokens to `--syntax-*` CSS variables.
   - `courseExchange.ts`, `assessmentExchange.ts`, `dateValidation.ts`, `dialogStack.ts`, `theme.ts`, `storage/localRepositories.ts`, `storage/types.ts`, `data/dataFormatsContent.ts`.
 
 ---
 
 ## 3. CSS & Theme Token Inventory
 
-- **`src/index.css` (`:root` and `.dark` — 78 variable pairs with exact 1:1 parity):**
+- **`src/index.css` (`:root` and `.dark` — 88 variable pairs with exact 1:1 parity, plus `color-scheme: light` / `dark`):**
   - **Surfaces (8):** `--surface-canvas`, `--surface-1`, `--surface-2`, `--surface-inset`, `--surface-hover`, `--surface-chapter-header`, `--surface-editor-header`, `--surface-warm-muted`.
   - **Borders (3):** `--border-subtle`, `--border-strong`, `--border-focus`.
   - **Text (3):** `--text-primary`, `--text-secondary`, `--text-muted`.
@@ -147,15 +150,17 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
   - **Status (23):** `--status-done-{bg,border,text}`, `--accent-done`, `--status-learning-{bg,border,text,icon}`, `--status-skipped-{bg,border,text}`, `--status-danger-{bg,border,text}`, `--danger-solid-{bg,hover,text}`, `--status-warning-{bg,border,text}`, `--status-info-{bg,border,text}`.
   - **SVG Tree (13):** `--svg-chapter-{fill,hover}`, `--svg-lesson-{fill,hover}`, `--svg-supplement-{fill,hover}`, `--svg-node-stroke`, `--svg-edge-color`, `--svg-node-text`, `--svg-done-fill`, `--svg-learning-fill`, `--svg-skipped-fill`, `--svg-skipped-text`.
   - **Backdrops (2):** `--backdrop-modal`, `--backdrop-drawer`.
+  - **Syntax Highlighting (6):** `--syntax-{key,string,number,keyword,comment,punctuation}`.
+  - **Scrollbars (4):** `--scrollbar-{track,thumb,thumb-hover,thumb-active}`.
 - **`src/lib/theme.ts`:**
   - `ROADMAP_COLORS`: JS constants for SVG node/badge fills and `handleDownloadSvg` (`chapterHover`, `lessonHover`, `supplementHover`, and `darkNavBg` removed).
   - `DARK_ROADMAP_SVG_COLORS`: Dark-mode SVG export constants synced with `src/index.css`.
-  - `RESOURCE_BADGE_STYLES`: All 10 `ResourceKind` badge styles (`slides`, `video`, `audio`, `lab`, `document`, `textbook`, `course`, `official`, `exam`, `assignment`).
+  - `RESOURCE_BADGE_STYLES`: All 11 `ResourceKind` badge styles (`slides`, `video`, `audio`, `playlist`, `lab`, `document`, `textbook`, `course`, `official`, `exam`, `assignment`).
 
 ---
 
 ## 4. Shared Token & Primitive Status
 
-- **UI Primitives:** `Button`, `DangerButton`, `FormField`, `ModalShell`, `ModalLoadingFallback`, `ConfirmDialog` (`variant="external"`), `QuestionHeaderImage`, `ItemStatusIcon` & `ItemStatusBadge`, `RecommendedGroupBox`, `CourseNotFoundView`, `ChecklistSpineCard`, and `ProgressStrip` subcomponents (`ProgressStatsBadges`, `StatusFilterPills`), plus `CourseTreeCanvas` `renderContainerProgressBadge` and `DataFormatsSections` `ResourceBadge`.
-- **Hooks & Helpers:** `isSafeHttpUrl`/`normalizeSafeHttpUrl` in `materialValidation.ts`, `readBlobAsText`/`blobToUint8Array` in `fileRead.ts`, `downloadBlob` in `browserDownload.ts`, `useMeasuredHeight`, `validateSupplementFields` in `courseValidation.ts`, `isTypingTarget` in `domEvents.ts`, and `useCopyToClipboard`.
-- **Semantic Tokens:** `78` exact `:root` / `.dark` pairs in `src/index.css` (`--status-info-{bg,border,text}`, `--danger-solid-text`, and `.roadmap-svg` `--svg-*-fill`/`--svg-node-text`/`--svg-skipped-text` wired across Light and Dark modes).
+- **UI Primitives:** `Button`, `DangerButton`, `EmptyState`, `CodeBlock`, `FormField`, `ModalShell`, `ModalLoadingFallback`, `ConfirmDialog` (`variant="external"`), `QuestionHeaderImage`, `ItemStatusIcon` & `ItemStatusBadge`, `RecommendedGroupBox`, `CourseNotFoundView`, `ChecklistSpineCard`, and `ProgressStrip` subcomponents (`ProgressStatsBadges`, `StatusFilterPills`), plus `CourseTreeCanvas` `renderContainerProgressBadge` and `DataFormatsSections` `ResourceBadge`, and `buttonStyles.ts` helpers (`TOUCH_TARGET_44_CLASS`, `TOUCH_TARGET_COMPACT_CLASS`, `ghostIconButtonClass`).
+- **Hooks & Helpers:** `isSafeHttpUrl`/`normalizeSafeHttpUrl` in `materialValidation.ts`, `readBlobAsText`/`blobToUint8Array` in `fileRead.ts`, `downloadBlob` in `browserDownload.ts`, `useMeasuredHeight`, `validateSupplementFields` in `courseValidation.ts`, `isTypingTarget` in `domEvents.ts`, `syntaxHighlight.ts`, and `useCopyToClipboard`.
+- **Semantic Tokens:** `88` exact `:root` / `.dark` pairs in `src/index.css` (`--status-info-{bg,border,text}`, `--danger-solid-text`, `.roadmap-svg` `--svg-*-fill`/`--svg-node-text`/`--svg-skipped-text`, `--syntax-*`, and `--scrollbar-*` wired across Light and Dark modes).

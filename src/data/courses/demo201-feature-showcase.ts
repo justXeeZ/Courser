@@ -9,7 +9,7 @@ export const demo201FeatureShowcase: CourseTree = {
   semester: 1,
   credits: 4,
   description:
-    'A comprehensive feature overview that showcases the entire application: all 10 material kinds (including audio), recommended pinning, interactive LaTeX exams and assignments, From → To week ranges (Week 1-3, Week 11), top-right Ch1 and Ch2 / L1 drawer tags, bounded 2D tree panning with 50%–250% zoom, left/right/auto branch placement, cross-chapter prerequisites, a six-lesson chapter, long titles, and direct milestone chapters.',
+    'A comprehensive feature overview that showcases the entire application: all 11 material kinds (including audio and playlist), recommended pinning, interactive LaTeX exams and assignments, From → To week ranges (Week 1-3, Week 11), top-right Ch1 and Ch2 / L1 drawer tags, bounded 2D tree panning with 50%–250% zoom, left/right/auto branch placement, cross-chapter prerequisites, a six-lesson chapter, long titles, and direct milestone chapters.',
   chapters: [
     {
       id: 'demo201-ch1-foundations-core-layouts',
@@ -31,6 +31,11 @@ export const demo201FeatureShowcase: CourseTree = {
           url: 'https://algs4.cs.princeton.edu/home/',
           kind: 'textbook',
           recommended: true,
+        },
+        {
+          title: 'Full Lecture Video Playlist',
+          kind: 'playlist',
+          url: 'https://www.youtube.com/playlist?list=PLUl4u3cNGP63EdVPNLG3ToM6LaEUuStEY',
         },
       ],
       supplements: [

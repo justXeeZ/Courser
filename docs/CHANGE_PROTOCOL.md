@@ -25,7 +25,7 @@ Only when changing data contracts or user-facing features, grep for the changed 
 1. **Schemas & libs:** `src/types/course.ts` and affected modules in `src/lib/` or `src/config/brand.ts`.
 2. **Stores & UI:** Affected files in `src/store/`, `src/components/`, `src/pages/` (keep storage keys and format IDs decoupled from `BRAND`).
 3. **Seeds, guides & docs (only if affected):** `src/data/`, `src/pages/DataFormatsPage.tsx`, [`CONTRIBUTING_COURSES.md`](./CONTRIBUTING_COURSES.md), and the matching reference file ([`DESIGN.md`](./DESIGN.md), [`COMPONENTS.md`](./COMPONENTS.md), [`DATA_MODEL.md`](./DATA_MODEL.md), [`CODE_QUALITY.md`](./CODE_QUALITY.md), [`SPEC.md`](./SPEC.md)). Update the root [`README.md`](../README.md) when commands or setup change, do not alter previously submitted [`CHANGELOG.md`](./CHANGELOG.md) entries, never submit a change under `[unreleased]` or without a version heading matching `CHANGELOG.md` conventions, and keep `package.json` / `package-lock.json` `"version"` synced to the `[MAJOR.MINOR.PATCH]` base of `CHANGELOG.md` (omitting `.a-z` doc/metadata suffixes so `package.json` remains valid SemVer).
-4. **Verify:** Run `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build`.
+4. **Verify:** Run `npm run typecheck`, `npm run lint`, `npm run test`, and `npm run build`. For UI or responsive layout changes, verify across **mobile (`375px`)**, **tablet (`768px`)**, and **desktop (`1280px`)** viewports in both **Light** and **Dark** modes.
 
 ## 4. Handoff & Decision-Record Template
 - First line: list only the files or areas touched.
@@ -33,4 +33,6 @@ Only when changing data contracts or user-facing features, grep for the changed 
   - **Reused primitives/tokens:** list existing components, hooks, libs, or CSS variables reused.
   - **New shared abstractions (if any):** name, path, and why extraction met the threshold.
   - **Intentional one-offs (if any):** why an existing primitive did not fit.
-- Last line when relevant: give the user an organized list of features that need manual checking and ask the user to test the behavior themselves.
+- **End-User Verification Checklist (when relevant):** Ask the user to verify any changed, added, or removed behavior, designs, features, or areas (including *potentially* affected ones) by providing an organized markdown checklist (`- [ ] ...`).
+  - Write every item from a **normal end-user perspective** — concrete UI actions and expected visible/interactive outcomes in the app, without code inspections, internal symbol/file names, browser dev tools, or console/terminal outputs.
+  - Group items clearly (e.g., **Changed / Added / Removed** and **Potentially Affected Areas**) so the user can test each flow directly in the app.

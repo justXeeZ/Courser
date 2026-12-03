@@ -31,11 +31,15 @@ export const RESOURCE_BADGE_STYLES = {
   },
   video: {
     label: 'Video',
-    className: 'bg-purple-300 text-slate-950 dark:bg-purple-400/25 dark:text-purple-200',
+    className: 'bg-rose-300 text-slate-950 dark:bg-rose-400/25 dark:text-rose-200',
   },
   audio: {
     label: 'Audio',
-    className: 'bg-rose-300 text-slate-950 dark:bg-rose-400/25 dark:text-rose-200',
+    className: 'bg-purple-300 text-slate-950 dark:bg-purple-400/25 dark:text-purple-200',
+  },
+  playlist: {
+    label: 'Playlist',
+    className: 'bg-red-600 text-white dark:bg-red-600 dark:text-white',
   },
   lab: {
     label: 'Lab',
@@ -51,7 +55,7 @@ export const RESOURCE_BADGE_STYLES = {
   },
   course: {
     label: 'Course',
-    className: 'bg-red-600 text-white dark:bg-red-600 dark:text-white',
+    className: 'bg-orange-700 text-white dark:bg-orange-500 dark:text-slate-950',
   },
   official: {
     label: 'Official',

@@ -40,7 +40,7 @@ export const math201LinearAlgebra: CourseTree = {
             {
               title: 'Lecture 01 Slides: Vectors & Linear Combinations',
               url: 'https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/',
-              kind: 'slides', // slides | video | audio | lab | document | textbook | course | official | exam | assignment
+              kind: 'slides', // slides | video | audio | playlist | lab | document | textbook | course | official | exam | assignment
               recommended: true, // optional: pins material to the top of the drawer list
             },
           ],

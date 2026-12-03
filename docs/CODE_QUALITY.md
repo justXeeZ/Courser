@@ -35,7 +35,7 @@ Follow these standards alongside [`DESIGN.md`](./DESIGN.md), [`COMPONENTS.md`](.
 
 ## 4. Copy-Paste Threshold & Dead-Code Policy
 - **Extraction threshold:** Extract a shared component, hook, or `src/lib/` helper whenever non-trivial UI markup, class recipes, or domain logic appears in **>= 2–3 places** (or immediately when sibling entry types—Chapters, Sub-Lessons, Supplements—share behavior).
-- **Dead-code policy:** Remove unused CSS variables (`78` exact `:root`/`.dark` token pairs), unused `ROADMAP_COLORS` / `BRAND` properties, unused exports, and dead branches immediately. Only retain uncalled-at-runtime exports that are actively imported by Vitest suites. Never leave commented-out code blocks or orphaned `TODO` comments.
+- **Dead-code policy:** Remove unused CSS variables (`88` exact `:root`/`.dark` token pairs), unused `ROADMAP_COLORS` / `BRAND` properties, unused exports, and dead branches immediately. Only retain uncalled-at-runtime exports that are actively imported by Vitest suites. Never leave commented-out code blocks or orphaned `TODO` comments.
 
 ---
 
@@ -59,8 +59,10 @@ Follow these standards alongside [`DESIGN.md`](./DESIGN.md), [`COMPONENTS.md`](.
 
 ## 7. Testing Expectations & Definition of Done
 - **Behavior-focused tests:** Add/update Vitest + Testing Library tests in co-located `__tests__/` directories for every bug fix, schema invariant, security guard, progress calculation, ID rekey, import/export limit, GC rule, embed resolver branch, and layout edge case.
+- **Multi-viewport responsive checks:** Verify UI, layout, and styling changes across **mobile (`375px`)**, **tablet (`768px`)**, and **desktop (`1280px`)** viewports in both **Light** and **Dark** modes (with `0` horizontal overflow and intact keyboard `Tab` order).
 - **Definition of Done:**
   1. Follows [`DESIGN.md`](./DESIGN.md), [`COMPONENTS.md`](./COMPONENTS.md), [`DATA_MODEL.md`](./DATA_MODEL.md), and this document.
   2. All checks pass with zero errors and zero warnings: `npm run typecheck && npm run lint && npm run test && npm run build`.
-  3. Affected docs (`CHANGELOG.md`, `COMPONENTS.md`, `dataFormatsContent.ts`) are updated per [`CHANGE_PROTOCOL.md`](./CHANGE_PROTOCOL.md).
-  4. Working tree is clean of `.agents/teamwork/` metadata and any background `npm run dev` servers are stopped.
+  3. UI/responsive changes are verified across mobile (`375px`), tablet (`768px`), and desktop (`1280px`) viewports in both Light and Dark modes.
+  4. Affected docs (`CHANGELOG.md`, `COMPONENTS.md`, `dataFormatsContent.ts`) are updated per [`CHANGE_PROTOCOL.md`](./CHANGE_PROTOCOL.md).
+  5. Working tree is clean of `.agents/teamwork/` metadata and any background `npm run dev` servers are stopped.

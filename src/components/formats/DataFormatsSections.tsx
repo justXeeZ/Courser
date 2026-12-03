@@ -1,5 +1,6 @@
 import { ResourceBadge } from '@/components/ResourceBadge';
 import { CopyJsonButton, SchemaTable } from '@/components/formats/DataFormatsShared';
+import { CodeBlock } from '@/components/ui/CodeBlock';
 import { BRAND } from '@/config/brand';
 import {
   ASSESSMENT_DATA_ROWS,
@@ -317,9 +318,7 @@ export function ExamplesSection() {
           <code className="font-mono">recommended: true</code> pins, and an embedded interactive
           LaTeX <code className="font-mono">assessment</code>.
         </p>
-        <pre className="max-h-96 overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-inset)] p-4 font-mono text-xs text-[var(--text-primary)]">
-          <code>{EXAMPLE_COURSE_JSON}</code>
-        </pre>
+        <CodeBlock code={EXAMPLE_COURSE_JSON} language="json" maxHeightClass="max-h-96" />
       </div>
 
       <div className="space-y-2">
@@ -337,9 +336,7 @@ export function ExamplesSection() {
           <code className="font-mono">true-false</code>,{' '}
           <code className="font-mono">short-answer</code>) with inline and display KaTeX math.
         </p>
-        <pre className="max-h-96 overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-inset)] p-4 font-mono text-xs text-[var(--text-primary)]">
-          <code>{EXAMPLE_ASSESSMENT_JSON}</code>
-        </pre>
+        <CodeBlock code={EXAMPLE_ASSESSMENT_JSON} language="json" maxHeightClass="max-h-96" />
       </div>
 
       <div className="space-y-2">
@@ -357,9 +354,7 @@ export function ExamplesSection() {
           <code className="font-mono">stat101-ch3-applied-data-lab-capstone</code>, and persisted{' '}
           <code className="font-mono">assessmentScores</code>.
         </p>
-        <pre className="max-h-80 overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-inset)] p-4 font-mono text-xs text-[var(--text-primary)]">
-          <code>{EXAMPLE_PROGRESS_JSON}</code>
-        </pre>
+        <CodeBlock code={EXAMPLE_PROGRESS_JSON} language="json" maxHeightClass="max-h-80" />
       </div>
     </section>
   );
@@ -407,7 +402,7 @@ export function LlmPromptsSection() {
               <code className="font-mono text-xs">.assessment.json</code>)
             </h3>
             <p className="text-xs text-[var(--text-muted)]">
-              Generates a KaTeX-enabled exam or assignment you can paste into any Interactive
+              Generates a KaTeX-enabled exam or assignment you can import into any Interactive
               material row.
             </p>
           </div>

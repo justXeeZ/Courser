@@ -552,12 +552,12 @@ describe('CourseItemDrawer', () => {
 
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     const customLink = within(customList).getByRole('button', { name: /Formula Sheet/i });
-    expect(customLink).toHaveClass('group');
+    expect(customLink).toHaveClass('group', 'cursor-pointer');
     expect(customLink).not.toHaveClass('border', 'hover:underline');
     const linkTitleSpan = within(customLink).getByText('Formula Sheet');
     const linkUrlSpan = within(customLink).getByText(/ocw\.mit\.edu/i);
-    expect(linkTitleSpan).toHaveClass('group-hover:underline');
-    expect(linkUrlSpan).toHaveClass('group-hover:underline');
+    expect(linkTitleSpan).not.toHaveClass('group-hover:underline', 'group-hover:decoration-dotted');
+    expect(linkUrlSpan).toHaveClass('group-hover:underline', 'group-hover:decoration-dotted');
 
     fireEvent.click(customLink);
     const leavingDialog = await screen.findByRole('dialog', { name: /Leaving/i });

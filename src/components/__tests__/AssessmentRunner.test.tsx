@@ -673,4 +673,60 @@ describe('AssessmentRunnerModal', () => {
       'max-sm:after:h-[44px]'
     );
   });
+
+  it('applies fixed modal height and renders dashed EmptyState for empty result filter views', () => {
+    const resource: LessonResource = {
+      title: 'Filter Empty State Quiz',
+      kind: 'exam',
+      assessment: {
+        mode: 'exam',
+        passingScorePercent: 50,
+        questions: [
+          {
+            id: 'q1',
+            type: 'true-false',
+            header: { text: 'Single question' },
+            correctIndices: [0],
+          },
+        ],
+      },
+    };
+
+    renderWithProgress(
+      <AssessmentRunnerModal
+        isOpen
+        courseSlug="cs101"
+        itemId="cs101-empty-filters"
+        resource={resource}
+        onClose={vi.fn()}
+      />
+    );
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('h-[92dvh]');
+    expect(dialog.className).toContain('sm:h-[min(90dvh,780px)]');
+
+    // Answer Q1 correctly without flagging -> Incorrect (0), Unanswered (0), Flagged (0)
+    fireEvent.click(screen.getByRole('button', { name: 'Start Exam' }));
+    fireEvent.click(screen.getAllByRole('radio')[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Review & Submit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Exam' }));
+
+    expect(screen.getByText('100%')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Incorrect (0)' }));
+    const incorrectEmpty = screen.getByRole('status');
+    expect(incorrectEmpty).toHaveTextContent('No incorrect questions');
+    expect(incorrectEmpty.className).toContain('dashed-box');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unanswered (0)' }));
+    const unansweredEmpty = screen.getByRole('status');
+    expect(unansweredEmpty).toHaveTextContent('No unanswered questions');
+    expect(unansweredEmpty.className).toContain('dashed-box');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Flagged (0)' }));
+    const flaggedEmpty = screen.getByRole('status');
+    expect(flaggedEmpty).toHaveTextContent('No flagged questions');
+    expect(flaggedEmpty.className).toContain('dashed-box');
+  });
 });

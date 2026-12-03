@@ -78,7 +78,7 @@ export function QuestionListSidebar({
                 </p>
               </button>
 
-              <div className="mt-2 flex items-center justify-end gap-1 max-sm:gap-6">
+              <div className="mt-2 flex items-center justify-end gap-1 max-sm:gap-1.5">
                 <ReorderButtons
                   canMoveUp={idx > 0}
                   canMoveDown={idx < questions.length - 1}

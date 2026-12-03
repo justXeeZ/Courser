@@ -1,6 +1,9 @@
 export const TOUCH_TARGET_44_CLASS =
   "relative max-sm:after:absolute max-sm:after:left-1/2 max-sm:after:top-1/2 max-sm:after:h-[44px] max-sm:after:w-[44px] max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2 max-sm:after:content-['']";
 
+export const TOUCH_TARGET_COMPACT_CLASS =
+  "relative max-sm:after:absolute max-sm:after:-inset-x-0.5 max-sm:after:top-1/2 max-sm:after:h-[44px] max-sm:after:-translate-y-1/2 max-sm:after:content-['']";
+
 export type ButtonVariant = 'primary' | 'secondary' | 'solid' | 'danger-solid';
 export type ButtonSize = 'xs' | 'sm' | 'md';
 
@@ -8,6 +11,7 @@ export interface ButtonClassOptions {
   variant?: ButtonVariant;
   size?: ButtonSize;
   touchTarget44?: boolean;
+  touchTargetCompact?: boolean;
   className?: string;
 }
 
@@ -35,13 +39,14 @@ export function buttonClass({
   variant = 'secondary',
   size = 'md',
   touchTarget44 = false,
+  touchTargetCompact = false,
   className = '',
 }: ButtonClassOptions = {}): string {
   return [
     BUTTON_BASE_CLASS,
     BUTTON_VARIANT_CLASSES[variant],
     BUTTON_SIZE_CLASSES[size],
-    touchTarget44 ? TOUCH_TARGET_44_CLASS : '',
+    touchTargetCompact ? TOUCH_TARGET_COMPACT_CLASS : touchTarget44 ? TOUCH_TARGET_44_CLASS : '',
     className,
   ]
     .filter(Boolean)
@@ -53,6 +58,7 @@ export type DangerButtonSize = 'xs' | 'sm' | 'md';
 export interface DangerButtonClassOptions {
   size?: DangerButtonSize;
   touchTarget44?: boolean;
+  touchTargetCompact?: boolean;
   className?: string;
 }
 
@@ -68,14 +74,44 @@ const DANGER_SIZE_CLASSES: Record<DangerButtonSize, string> = {
 export function dangerButtonClass({
   size = 'xs',
   touchTarget44 = false,
+  touchTargetCompact = false,
   className = '',
 }: DangerButtonClassOptions = {}): string {
   return [
     DANGER_BASE_CLASS,
     DANGER_SIZE_CLASSES[size],
-    touchTarget44 ? TOUCH_TARGET_44_CLASS : '',
+    touchTargetCompact ? TOUCH_TARGET_COMPACT_CLASS : touchTarget44 ? TOUCH_TARGET_44_CLASS : '',
     className,
   ]
     .filter(Boolean)
     .join(' ');
+}
+
+export type GhostIconButtonTone = 'neutral' | 'danger' | 'purple';
+
+export interface GhostIconButtonClassOptions {
+  tone?: GhostIconButtonTone;
+  active?: boolean;
+  className?: string;
+}
+
+const GHOST_ICON_BASE_CLASS = `${TOUCH_TARGET_44_CLASS} inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`;
+
+export function ghostIconButtonClass({
+  tone = 'neutral',
+  active = false,
+  className = '',
+}: GhostIconButtonClassOptions = {}): string {
+  let toneClass: string;
+  if (tone === 'purple' && active) {
+    toneClass = 'text-[var(--accent-purple)] opacity-100';
+  } else if (tone === 'danger') {
+    toneClass =
+      'text-[var(--text-muted)] opacity-75 group-hover:opacity-100 hover:text-[var(--status-danger-text)] hover:opacity-100 focus-visible:text-[var(--status-danger-text)] focus-visible:opacity-100';
+  } else {
+    toneClass =
+      'text-[var(--text-muted)] opacity-75 group-hover:opacity-100 hover:text-[var(--text-primary)] hover:opacity-100 focus-visible:text-[var(--text-primary)] focus-visible:opacity-100';
+  }
+
+  return [GHOST_ICON_BASE_CLASS, toneClass, className].filter(Boolean).join(' ');
 }

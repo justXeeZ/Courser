@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
+import { TOUCH_TARGET_COMPACT_CLASS } from '@/components/ui/buttonStyles';
 
 interface ReorderButtonsProps {
   canMoveUp: boolean;
@@ -9,7 +9,7 @@ interface ReorderButtonsProps {
   downLabel: string;
 }
 
-const REORDER_BUTTON_CLASS = `${TOUCH_TARGET_44_CLASS} rounded border border-[var(--border-strong)] bg-[var(--surface-1)] p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] disabled:opacity-30`;
+const REORDER_BUTTON_CLASS = `${TOUCH_TARGET_COMPACT_CLASS} rounded border border-[var(--border-strong)] bg-[var(--surface-1)] p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] disabled:opacity-30`;
 
 export function ReorderButtons({
   canMoveUp,
@@ -19,7 +19,7 @@ export function ReorderButtons({
   downLabel,
 }: ReorderButtonsProps) {
   return (
-    <div className="inline-flex items-center gap-1 max-sm:gap-6 sm:contents">
+    <div className="inline-flex items-center gap-1 max-sm:gap-1.5 sm:contents">
       <button
         type="button"
         disabled={!canMoveUp}

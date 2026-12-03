@@ -62,7 +62,7 @@ describe('Course schema & seed validation', () => {
     expect(ch6.resources?.length).toBeGreaterThanOrEqual(1);
   });
 
-  it('validates DEMO201 feature coverage: 10 resource kinds, sides, 6-lesson chapter, long title, cross-chapter & lesson-to-chapter prereqs, and 2 leaf chapters', () => {
+  it('validates DEMO201 feature coverage: 11 resource kinds, sides, 6-lesson chapter, long title, cross-chapter & lesson-to-chapter prereqs, and 2 leaf chapters', () => {
     const demo201 = getCourseBySlug('demo201-feature-showcase');
     expect(demo201).toBeDefined();
     expect(demo201!.code).toBe('DEMO201');
@@ -70,7 +70,7 @@ describe('Course schema & seed validation', () => {
     expect(demo201!.year).toBe(2);
     expect(demo201!.semester).toBe(1);
 
-    // All 9 resource kinds with https:// URLs or interactive assessments
+    // All 11 resource kinds with https:// URLs or interactive assessments
     const observedKinds = new Set<string>();
     const allResources = demo201!.chapters.flatMap((ch) => [
       ...(ch.resources ?? []),

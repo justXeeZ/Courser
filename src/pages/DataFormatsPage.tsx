@@ -21,7 +21,7 @@ export function DataFormatsPage() {
         <div className="space-y-4 border-b border-[var(--border-subtle)] pb-6">
           <Link
             to="/"
-            className="inline-flex items-center rounded-md text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
+            className="link-dotted inline-flex items-center rounded-md text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
           >
             ← Back to Catalog
           </Link>

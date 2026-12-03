@@ -8,9 +8,18 @@ import {
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
 } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useHref, useLocation, useNavigate } from 'react-router-dom';
 import { useNavigationGuard } from '@/context/navigationGuardContext';
 import type { CourseTree } from '@/types/course';
+
+function stripRouterBasename(pathname: string, basename: string): string | null {
+  if (!basename) return pathname;
+  const lowerPath = pathname.toLowerCase();
+  const lowerBase = basename.toLowerCase();
+  if (lowerPath === lowerBase || lowerPath === `${lowerBase}/`) return '/';
+  if (lowerPath.startsWith(`${lowerBase}/`)) return pathname.slice(basename.length);
+  return null;
+}
 
 interface UseEditorNavigationGuardsOptions {
   draft: CourseTree;
@@ -27,6 +36,8 @@ export function useEditorNavigationGuards({
 }: UseEditorNavigationGuardsOptions) {
   const navigate = useNavigate();
   const location = useLocation();
+  const rootHref = useHref('/');
+  const routerBasename = rootHref.replace(/\/+$/, '');
   const { registerGuard, isWithinScope } = useNavigationGuard();
 
   const [pendingNavPath, setPendingNavPath] = useState<string | null>(null);
@@ -160,8 +171,10 @@ export function useEditorNavigationGuards({
       try {
         const resolved = new URL(anchor.href, window.location.origin);
         if (resolved.origin !== window.location.origin) return;
-        const targetPath = `${resolved.pathname}${resolved.search}${resolved.hash}`;
-        if (resolved.pathname !== location.pathname) {
+        const appPathname = stripRouterBasename(resolved.pathname, routerBasename);
+        if (appPathname === null) return;
+        const targetPath = `${appPathname}${resolved.search}${resolved.hash}`;
+        if (appPathname !== location.pathname) {
           if (isStructurallyEqualToBaseline(draftRef.current, baselineDraftRef.current)) {
             setBaselineDraft(draftRef.current);
             return;
@@ -185,6 +198,7 @@ export function useEditorNavigationGuards({
   }, [
     isDirty,
     location.pathname,
+    routerBasename,
     isStructurallyEqualToBaseline,
     setBaselineDraft,
     isWithinScope,

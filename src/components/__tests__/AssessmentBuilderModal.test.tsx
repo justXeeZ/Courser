@@ -103,6 +103,8 @@ describe('AssessmentBuilderModal', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog).toBeInTheDocument();
     expect(dialog.className).toContain('bg-[var(--surface-1)]');
+    expect(dialog.className).toContain('h-[92dvh]');
+    expect(dialog.className).toContain('sm:h-[min(90dvh,780px)]');
     expect(dialog).toHaveFocus();
     expect(screen.getByLabelText('Assessment title')).toHaveValue('Homework 1');
     expect(screen.getByLabelText('Assessment mode')).toHaveValue('assignment');

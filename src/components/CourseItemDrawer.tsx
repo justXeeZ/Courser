@@ -372,17 +372,17 @@ function CustomFieldsSection({ fields }: { fields: CustomField[] }) {
                 <button
                   type="button"
                   onClick={() => setPendingLinkField({ label: field.label, url: safeUrl })}
-                  className="group inline-flex max-w-full items-start gap-2.5 text-left"
+                  className="group inline-flex max-w-full cursor-pointer items-start gap-2.5 text-left"
                 >
                   <ExternalLink
                     className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-teal)]"
                     aria-hidden="true"
                   />
                   <span className="min-w-0">
-                    <span className="block text-xs font-semibold text-[var(--text-secondary)] group-hover:underline">
+                    <span className="block text-xs font-semibold text-[var(--text-secondary)]">
                       {field.label}
                     </span>
-                    <span className="block truncate text-xs text-[var(--accent-teal)] group-hover:underline">
+                    <span className="block truncate text-xs text-[var(--accent-teal)] underline-offset-2 group-hover:underline group-hover:decoration-dotted group-hover:decoration-[1.5px]">
                       {field.value}
                     </span>
                   </span>
@@ -572,7 +572,7 @@ export function CourseItemDrawer({
               <button
                 type="button"
                 onClick={() => onSelectItem?.(crumb.id)}
-                className={`${accent.breadcrumbHover} hover:underline`}
+                className={`${accent.breadcrumbHover} link-dotted`}
               >
                 {crumb.title}
               </button>

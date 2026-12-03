@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Bookmark, Pencil, Trash2 } from 'lucide-react';
 import { formatCourseTerm, type CourseTree } from '@/types/course';
 import type { ProgressStats } from '@/store/useProgressStore';
-import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
+import { ghostIconButtonClass } from '@/components/ui/buttonStyles';
 
 interface CourseCardProps {
   course: CourseTree;
@@ -45,7 +45,7 @@ export function CourseCard({
               to={`/course/${course.slug}/edit`}
               aria-label={`Edit ${course.title}`}
               title="Edit course"
-              className={`${TOUCH_TARGET_44_CLASS} inline-flex h-7 w-7 items-center justify-center rounded text-[var(--text-muted)] opacity-75 transition-opacity group-hover:opacity-100 hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] hover:opacity-100 focus-visible:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
+              className={ghostIconButtonClass()}
             >
               <Pencil className="h-3.5 w-3.5" />
             </Link>
@@ -54,7 +54,7 @@ export function CourseCard({
               onClick={onRequestDelete}
               aria-label={`Delete ${course.title}`}
               title="Delete course"
-              className={`${TOUCH_TARGET_44_CLASS} inline-flex h-7 w-7 items-center justify-center rounded text-[var(--text-muted)] opacity-75 transition-colors group-hover:opacity-100 hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-text)] hover:opacity-100 focus-visible:opacity-100 focus-visible:bg-[var(--status-danger-bg)] focus-visible:text-[var(--status-danger-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
+              className={ghostIconButtonClass({ tone: 'danger' })}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -63,11 +63,7 @@ export function CourseCard({
               onClick={onToggleBookmark}
               aria-label={bookmarked ? `Remove ${course.title} bookmark` : `Bookmark ${course.title}`}
               title={bookmarked ? 'Remove bookmark' : 'Bookmark course'}
-              className={`${TOUCH_TARGET_44_CLASS} inline-flex h-7 w-7 items-center justify-center rounded transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] ${
-                bookmarked
-                  ? 'text-[var(--accent-purple)] opacity-100'
-                  : 'text-[var(--text-muted)] opacity-75 group-hover:opacity-100 hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] hover:opacity-100 focus-visible:opacity-100'
-              }`}
+              className={ghostIconButtonClass({ tone: 'purple', active: bookmarked })}
             >
               <Bookmark className="h-4 w-4" fill={bookmarked ? 'currentColor' : 'none'} />
             </button>

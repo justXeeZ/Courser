@@ -127,6 +127,7 @@ export const EXPECTED_EXTENSIONS_BY_KIND: Record<ResourceKind, readonly string[]
   slides: ['.pdf', '.ppt', '.pptx', '.key', '.odp'],
   video: ['.mp4', '.webm', '.mov', '.mkv', '.m4v'],
   audio: ['.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac'],
+  playlist: ['.m3u', '.m3u8', '.pls', '.mp4', '.webm', '.mp3', '.pdf', '.txt', '.md'],
   lab: ['.pdf', '.zip', '.ipynb', '.py', '.js', '.ts', '.java', '.c', '.cpp', '.mp4', '.webm'],
   document: ['.pdf', '.doc', '.docx', '.txt', '.md', '.epub'],
   textbook: ['.pdf', '.epub', '.djvu', '.doc', '.docx'],
@@ -153,6 +154,7 @@ const AUDIO_SUGGEST_EXTENSIONS = new Set([
   '.aac',
   '.flac',
 ]);
+const PLAYLIST_SUGGEST_EXTENSIONS = new Set(['.m3u', '.m3u8', '.pls']);
 const LAB_SUGGEST_EXTENSIONS = new Set([
   '.zip',
   '.tar',
@@ -193,6 +195,7 @@ export function suggestResourceKind(fileName: string): ResourceKind {
   if (SLIDES_SUGGEST_EXTENSIONS.has(ext)) return 'slides';
   if (VIDEO_SUGGEST_EXTENSIONS.has(ext)) return 'video';
   if (AUDIO_SUGGEST_EXTENSIONS.has(ext)) return 'audio';
+  if (PLAYLIST_SUGGEST_EXTENSIONS.has(ext)) return 'playlist';
   if (LAB_SUGGEST_EXTENSIONS.has(ext)) return 'lab';
   if (TEXTBOOK_SUGGEST_EXTENSIONS.has(ext)) return 'textbook';
   return 'document';

@@ -13,7 +13,7 @@ describe('ResourceBadge & MaterialList', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders all 9 ResourceBadge kinds with distinct Light & Dark palette classes', () => {
+  it('renders all 11 ResourceBadge kinds with distinct Light & Dark palette classes', () => {
     const kinds: ResourceKind[] = [
       'document',
       'course',
@@ -21,6 +21,8 @@ describe('ResourceBadge & MaterialList', () => {
       'official',
       'slides',
       'video',
+      'audio',
+      'playlist',
       'lab',
       'exam',
       'assignment',
@@ -35,11 +37,13 @@ describe('ResourceBadge & MaterialList', () => {
     );
 
     expect(screen.getByText('Document')).toHaveClass('bg-sky-200');
-    expect(screen.getByText('Course')).toHaveClass('bg-red-600');
+    expect(screen.getByText('Course')).toHaveClass('bg-orange-700');
     expect(screen.getByText('Textbook')).toHaveClass('bg-teal-700');
     expect(screen.getByText('Official')).toHaveClass('bg-blue-600');
     expect(screen.getByText('Slides')).toHaveClass('bg-amber-300');
-    expect(screen.getByText('Video')).toHaveClass('bg-purple-300');
+    expect(screen.getByText('Video')).toHaveClass('bg-rose-300');
+    expect(screen.getByText('Audio')).toHaveClass('bg-purple-300');
+    expect(screen.getByText('Playlist')).toHaveClass('bg-red-600');
     expect(screen.getByText('Lab')).toHaveClass('bg-emerald-400');
     expect(screen.getByText('Exam')).toHaveClass('bg-slate-900');
     expect(screen.getByText('Assignment')).toHaveClass('bg-indigo-600');
@@ -127,6 +131,9 @@ describe('ResourceBadge & MaterialList', () => {
     );
 
     const ytBtn = screen.getByRole('button', { name: /Lecture Video/i });
+    expect(ytBtn).toHaveClass('cursor-pointer');
+    const ytTitle = within(ytBtn).getByText('Lecture Video');
+    expect(ytTitle).toHaveClass('underline', 'group-hover:decoration-dotted');
     fireEvent.click(ytBtn);
     expect(onOpenMaterialViewer).toHaveBeenCalledWith(resources[0]);
     expect(within(ytBtn).getByTestId('external-resource-url')).toHaveTextContent(

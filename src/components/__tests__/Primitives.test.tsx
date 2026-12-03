@@ -16,7 +16,7 @@ describe('ReorderButtons', () => {
     );
 
     const wrapper = container.firstElementChild;
-    expect(wrapper).toHaveClass('max-sm:gap-6');
+    expect(wrapper).toHaveClass('max-sm:gap-1.5');
 
     const upBtn = screen.getByRole('button', { name: 'Move item up' });
     const downBtn = screen.getByRole('button', { name: 'Move item down' });
@@ -28,7 +28,7 @@ describe('ReorderButtons', () => {
         'focus-visible:ring-2',
         'focus-visible:ring-[var(--border-focus)]',
         'max-sm:after:h-[44px]',
-        'max-sm:after:w-[44px]'
+        'max-sm:after:-inset-x-0.5'
       );
     }
 

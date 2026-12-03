@@ -104,16 +104,21 @@ describe('CourseHeader', () => {
     fireEvent.click(toggleBtn);
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
     expect(toggleBtn).toHaveAttribute('aria-label', 'Collapse course actions');
+    expect(tray.parentElement?.parentElement).toHaveClass('flex-nowrap');
     expect(tray).toHaveClass(
-      'max-w-[calc(100vw-8.5rem)]',
+      'min-w-0',
+      'max-w-full',
       'visible',
       'overflow-x-auto',
       'max-sm:py-1.5',
       'max-sm:-my-1.5'
     );
+    expect(tray).not.toHaveClass('max-sm:gap-3', 'max-sm:px-1.5');
     expect(screen.getByRole('button', { name: 'Delete Course' })).toHaveClass(
       'max-sm:after:h-[44px]',
-      'max-sm:after:w-[44px]'
+      'max-sm:after:-inset-x-0.5',
+      'px-1.5!',
+      'sm:px-2!'
     );
 
     const checklistTab = screen.getByRole('tab', { name: /Syllabus Checklist/i });

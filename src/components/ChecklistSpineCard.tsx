@@ -109,7 +109,7 @@ export function ChecklistSpineCard({
                 <button
                   type="button"
                   onClick={onOpen}
-                  className={`font-roadmap break-words [overflow-wrap:anywhere] text-left text-lg font-bold hover:underline ${
+                  className={`font-roadmap link-dotted break-words [overflow-wrap:anywhere] text-left text-lg font-bold ${
                     isTitleCrossed
                       ? 'text-[var(--text-muted)] line-through'
                       : 'text-[var(--text-primary)]'

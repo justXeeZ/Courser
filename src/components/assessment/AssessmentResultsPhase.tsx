@@ -2,6 +2,7 @@ import { CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
 import { RichMathText } from '@/components/RichMathText';
 import { QuestionHeaderImage } from '@/components/assessment/QuestionHeaderImage';
 import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import {
   formatCorrectAnswerLabel,
   formatUserAnswerLabel,
@@ -51,6 +52,15 @@ export function AssessmentResultsPhase({
         ]
       : []),
   ];
+
+  const filteredGrades = gradedResult.questionGrades
+    .map((grade, idx) => ({ grade, idx }))
+    .filter(({ grade }) => {
+      if (resultFilter === 'incorrect') return grade.answered && !grade.isCorrect;
+      if (resultFilter === 'unanswered') return !grade.answered;
+      if (resultFilter === 'flagged') return flaggedIds.has(grade.question.id);
+      return true;
+    });
 
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
@@ -128,15 +138,12 @@ export function AssessmentResultsPhase({
           </div>
         </div>
 
-        {gradedResult.questionGrades
-          .map((grade, idx) => ({ grade, idx }))
-          .filter(({ grade }) => {
-            if (resultFilter === 'incorrect') return grade.answered && !grade.isCorrect;
-            if (resultFilter === 'unanswered') return !grade.answered;
-            if (resultFilter === 'flagged') return flaggedIds.has(grade.question.id);
-            return true;
-          })
-          .map(({ grade, idx }) => {
+        {filteredGrades.length === 0 ? (
+          <EmptyState role="status">
+            {resultFilter === 'all' ? 'No questions' : `No ${resultFilter} questions`}
+          </EmptyState>
+        ) : (
+          filteredGrades.map(({ grade, idx }) => {
             const userLabel = formatUserAnswerLabel(grade.question, grade.userAnswer);
             const correctLabel = formatCorrectAnswerLabel(grade.question);
             return (
@@ -201,7 +208,8 @@ export function AssessmentResultsPhase({
                 </div>
               </div>
             );
-          })}
+          })
+        )}
       </div>
     </div>
   );

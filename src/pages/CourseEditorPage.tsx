@@ -124,7 +124,7 @@ export function CourseEditorPage() {
             <Link
               to={backTarget}
               onClick={(e) => handleGuardedLinkClick(e, backTarget)}
-              className="inline-flex items-center gap-1.5 rounded text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
+              className="link-dotted inline-flex items-center gap-1.5 rounded text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
             >
               <ArrowLeft className="h-4 w-4" />
               {isEditing ? `Back to ${existingCourse?.code}` : 'All Courses'}

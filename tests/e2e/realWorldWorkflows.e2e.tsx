@@ -932,4 +932,108 @@ describe('Tier 4: Real-World End-to-End Student & Instructor Workflows', () => {
     renderApp('/');
     expect(screen.getByText('Feature Showcase: Revised Edition')).toBeInTheDocument();
   }, 15_000);
+
+  it('Workflow 7: Tablet viewport (768px) layout across Catalog, Course View, and Course Editor', async () => {
+    mocks.setViewportWidth(768);
+    renderApp('/');
+
+    // 1. Catalog at 768px (md: breakpoint active): search label visible & responsive multi-column grid
+    const searchBtn = screen.getByRole('button', { name: 'Search courses and lessons' });
+    expect(within(searchBtn).getByText('Search lessons...')).toHaveClass('hidden', 'md:inline');
+    expect(within(searchBtn).getByText('Ctrl K')).toHaveClass('hidden', 'md:inline');
+
+    const deptGrid = screen.getByText('Feature Showcase: Sample Course').closest('.grid');
+    expect(deptGrid).not.toBeNull();
+    expect(deptGrid).toHaveClass('sm:grid-cols-2', 'md:grid-cols-3');
+
+    // 2. Course View at 768px (sm: breakpoint active): toolbar expanded & tree rendered
+    fireEvent.click(screen.getByRole('link', { name: 'Feature Showcase: Sample Course' }));
+    expect(
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Feature Showcase: Sample Course' },
+        { timeout: 5000 }
+      )
+    ).toBeInTheDocument();
+
+    const extraActions = document.getElementById('course-header-extra-actions');
+    expect(extraActions).not.toBeNull();
+    expect(extraActions).toHaveClass(
+      'sm:visible',
+      'sm:opacity-100',
+      'sm:max-w-none',
+      'sm:pointer-events-auto'
+    );
+    expect(screen.getByRole('button', { name: 'Expand course actions' })).toHaveClass('sm:hidden');
+    expect(
+      within(extraActions as HTMLElement).getByRole('link', { name: 'Edit Course' })
+    ).toBeInTheDocument();
+    expect(
+      within(extraActions as HTMLElement).getByRole('button', { name: 'Download SVG' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Course Overview & Tree Structure, status todo/i })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset zoom' })).toBeInTheDocument();
+
+    // 3. Course Editor at 768px: sm:grid-cols-12 custom fields, sm:contents material row & logical Tab order
+    fireEvent.click(screen.getByRole('link', { name: 'Edit Course' }));
+    expect(await screen.findByText('EDIT COURSE', {}, { timeout: 5000 })).toBeInTheDocument();
+
+    const stickyBar = screen.getByTestId('editor-sticky-bar');
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Add$/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add Supplement' }));
+
+    const addFieldBtn = screen.getByRole('button', { name: 'Add Field' });
+    const supCard = addFieldBtn.closest('[data-edit-supplement]') as HTMLElement | null;
+    expect(supCard).not.toBeNull();
+    const supScope = within(supCard as HTMLElement);
+
+    fireEvent.click(addFieldBtn);
+    const typeSelect = supScope.getByLabelText('Custom field 1 type');
+    const customFieldRow = typeSelect.closest('.sm\\:grid-cols-12');
+    expect(customFieldRow).not.toBeNull();
+    expect(customFieldRow).toHaveClass('flex-wrap', 'sm:grid', 'sm:grid-cols-12');
+
+    const labelInput = supScope.getByLabelText('Custom field 1 label');
+    const valueInput = supScope.getByLabelText('Custom field 1 value');
+    const removeFieldBtn = supScope.getByRole('button', { name: 'Remove custom field 1' });
+    expect(labelInput.parentElement?.parentElement).toHaveClass('sm:contents');
+    expect(
+      Boolean(typeSelect.compareDocumentPosition(labelInput) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+    expect(
+      Boolean(labelInput.compareDocumentPosition(valueInput) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+    expect(
+      Boolean(valueInput.compareDocumentPosition(removeFieldBtn) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+
+    fireEvent.click(supScope.getByRole('button', { name: 'Add Material' }));
+    const sourceRow = supScope.getByTestId('material-source-row');
+    expect(sourceRow).toHaveClass('sm:contents');
+
+    const kindSelect = supScope.getByLabelText('Resource kind');
+    const matTitle = supScope.getByLabelText('Material title');
+    const linkModeBtn = within(sourceRow).getByRole('button', { name: 'Link' });
+    const matUrl = within(sourceRow).getByLabelText('Material URL');
+    const pinBtn = supScope.getByRole('button', { name: 'Pin as recommended' });
+    const removeMatBtn = supScope.getByRole('button', { name: 'Remove material' });
+
+    expect(
+      Boolean(kindSelect.compareDocumentPosition(matTitle) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+    expect(
+      Boolean(matTitle.compareDocumentPosition(linkModeBtn) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+    expect(
+      Boolean(linkModeBtn.compareDocumentPosition(matUrl) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+    expect(
+      Boolean(matUrl.compareDocumentPosition(pinBtn) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+    expect(
+      Boolean(pinBtn.compareDocumentPosition(removeMatBtn) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ).toBe(true);
+  }, 15_000);
 });

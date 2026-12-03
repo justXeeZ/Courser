@@ -52,22 +52,22 @@ export function CourseHeader({
     <section className="overflow-x-clip border-b border-[var(--border-subtle)] bg-[var(--surface-1)]">
       <div className="mx-auto max-w-5xl px-4 pt-5 sm:px-6 sm:pt-7">
         {/* Top Row: Back link + Action buttons */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-4 flex flex-nowrap items-center justify-between gap-2">
           <Link
             to="/"
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            className="link-dotted inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
           >
             <ArrowLeft className="h-4 w-4" />
             All Courses
           </Link>
 
-          <div className="flex max-w-full items-center justify-end gap-1 max-sm:gap-2.5 sm:gap-1.5">
+          <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-1.5">
             {/* Extra action controls: horizontally reveal to the left of mobile toggle */}
             <div
               id="course-header-extra-actions"
               className={`flex items-center justify-start gap-1 transition-all duration-300 ease-out sm:pointer-events-auto sm:visible sm:max-w-none sm:justify-end sm:gap-1.5 sm:overflow-visible sm:opacity-100 ${
                 actionsExpanded
-                  ? 'pointer-events-auto visible max-w-[calc(100vw-8.5rem)] overflow-x-auto opacity-100 max-sm:gap-3 max-sm:px-1.5 max-sm:py-1.5 max-sm:-my-1.5'
+                  ? 'pointer-events-auto visible min-w-0 max-w-full overflow-x-auto opacity-100 max-sm:py-1.5 max-sm:-my-1.5'
                   : 'pointer-events-none invisible max-w-0 overflow-hidden opacity-0'
               }`}
             >
@@ -78,8 +78,8 @@ export function CourseHeader({
                 className={buttonClass({
                   variant: 'secondary',
                   size: 'xs',
-                  touchTarget44: true,
-                  className: 'group/btn h-8 shrink-0 gap-0! px-2',
+                  touchTargetCompact: true,
+                  className: 'group/btn h-8 shrink-0 gap-0! px-1.5! sm:px-2!',
                 })}
               >
                 <Pencil className="h-3.5 w-3.5 shrink-0" />
@@ -89,11 +89,11 @@ export function CourseHeader({
               <Button
                 variant="secondary"
                 size="xs"
-                touchTarget44
+                touchTargetCompact
                 onClick={onOpenExport}
                 title="Export Course"
                 aria-label="Export Course"
-                className="group/btn h-8 shrink-0 gap-0! px-2"
+                className="group/btn h-8 shrink-0 gap-0! px-1.5! sm:px-2!"
               >
                 <FileArchive className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Export Course</span>
@@ -102,11 +102,11 @@ export function CourseHeader({
               <Button
                 variant="secondary"
                 size="xs"
-                touchTarget44
+                touchTargetCompact
                 onClick={onOpenBackup}
                 title="Backup Progress"
                 aria-label="Backup Progress"
-                className="group/btn h-8 shrink-0 gap-0! px-2"
+                className="group/btn h-8 shrink-0 gap-0! px-1.5! sm:px-2!"
               >
                 <Save className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Backup Progress</span>
@@ -115,11 +115,11 @@ export function CourseHeader({
               <Button
                 variant="primary"
                 size="xs"
-                touchTarget44
+                touchTargetCompact
                 onClick={onDownloadSvg}
                 title="Download SVG"
                 aria-label="Download SVG"
-                className="group/btn h-8 shrink-0 gap-0! px-2"
+                className="group/btn h-8 shrink-0 gap-0! px-1.5! sm:px-2!"
               >
                 <Download className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Download SVG</span>
@@ -127,11 +127,11 @@ export function CourseHeader({
 
               <DangerButton
                 size="xs"
-                touchTarget44
+                touchTargetCompact
                 onClick={onRequestDelete}
                 title="Delete Course"
                 aria-label="Delete Course"
-                className="group/btn h-8 shrink-0 gap-0! rounded-md px-2"
+                className="group/btn h-8 shrink-0 gap-0! rounded-md px-1.5! sm:px-2!"
               >
                 <Trash2 className="h-3.5 w-3.5 shrink-0" />
                 <span className={`hidden sm:inline ${REVEAL_LABEL_CLASS}`}>Delete Course</span>

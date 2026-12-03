@@ -1,4 +1,4 @@
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { Fragment, useMemo, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import {
   Check,
   Copy,
@@ -11,6 +11,11 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { extractExtension } from '@/lib/materialValidation';
+import {
+  SYNTAX_TOKEN_CLASS,
+  detectCodeLanguage,
+  tokenizeCodeLines,
+} from '@/lib/syntaxHighlight';
 import { MAX_TEXT_PREVIEW_LINES, SPEED_OPTIONS } from '@/lib/viewerFileClassifier';
 
 export interface ImageZoomState {
@@ -208,6 +213,21 @@ export function TextFileView({
   onCopyText,
   onDownload,
 }: TextFileViewProps) {
+  const allLines = useMemo(
+    () => (textTooLarge ? [] : text.replace(/\r\n/g, '\n').split('\n')),
+    [text, textTooLarge]
+  );
+  const isLineTruncated = allLines.length > MAX_TEXT_PREVIEW_LINES;
+  const lines = useMemo(
+    () => (isLineTruncated ? allLines.slice(0, MAX_TEXT_PREVIEW_LINES) : allLines),
+    [allLines, isLineTruncated]
+  );
+  const tokenizedLines = useMemo(() => {
+    if (textTooLarge) return [];
+    const lang = detectCodeLanguage(name);
+    return tokenizeCodeLines(lines, lang);
+  }, [lines, name, textTooLarge]);
+
   if (textTooLarge) {
     return (
       <div className="flex min-h-[360px] flex-1 flex-col items-center justify-center p-6">
@@ -232,9 +252,6 @@ export function TextFileView({
     );
   }
 
-  const allLines = text.replace(/\r\n/g, '\n').split('\n');
-  const isLineTruncated = allLines.length > MAX_TEXT_PREVIEW_LINES;
-  const lines = isLineTruncated ? allLines.slice(0, MAX_TEXT_PREVIEW_LINES) : allLines;
   const ext = extractExtension(name) || '.txt';
 
   return (
@@ -305,7 +322,18 @@ export function TextFileView({
                 wordWrap ? 'min-w-0 flex-1 whitespace-pre-wrap break-words' : 'whitespace-pre'
               }
             >
-              {line.length > 0 ? line : ' '}
+              {line.length > 0
+                ? tokenizedLines[idx].map((token, tokenIdx) => {
+                    const tokenClass = SYNTAX_TOKEN_CLASS[token.type];
+                    return tokenClass ? (
+                      <span key={tokenIdx} className={tokenClass}>
+                        {token.text}
+                      </span>
+                    ) : (
+                      <Fragment key={tokenIdx}>{token.text}</Fragment>
+                    );
+                  })
+                : ' '}
             </span>
           </div>
         ))}

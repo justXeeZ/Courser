@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ModalLoadingFallback } from '@/components/ModalLoadingFallback';
 import { RecommendedGroupBox } from '@/components/RecommendedGroupBox';
 import { ResourceBadge } from '@/components/ResourceBadge';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 const MaterialViewerModal = lazy(() =>
   import('@/components/viewer/MaterialViewerModal').then((m) => ({
@@ -81,11 +82,7 @@ export function MaterialList({
   };
 
   if (resources.length === 0) {
-    return (
-      <p className="dashed-box rounded-lg p-4 text-sm text-[var(--text-muted)]">
-        {emptyText}
-      </p>
-    );
+    return <EmptyState>{emptyText}</EmptyState>;
   }
 
   const recommendedResources = resources.filter((r) => Boolean(r.recommended));
@@ -100,7 +97,7 @@ export function MaterialList({
   };
 
   const rowBaseClass =
-    'group flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-[var(--surface-hover)]';
+    'group flex w-full cursor-pointer items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-[var(--surface-hover)]';
 
   const renderResourceItem = (res: LessonResource, idx: number) => {
     if (res.assessment) {
@@ -129,7 +126,7 @@ export function MaterialList({
               <span
                 className={`min-w-[140px] flex-1 truncate text-sm font-medium text-[var(--text-primary)] ${
                   onOpenAssessment
-                    ? 'underline decoration-[var(--border-strong)] underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)]'
+                    ? 'underline decoration-[var(--border-strong)]/70 underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)] group-hover:decoration-dotted group-hover:decoration-[1.5px]'
                     : ''
                 }`}
               >
@@ -189,7 +186,7 @@ export function MaterialList({
           >
             <ResourceBadge kind={res.kind} />
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <span className="min-w-[140px] flex-1 truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)]">
+              <span className="min-w-[140px] flex-1 truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)]/70 underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)] group-hover:decoration-dotted group-hover:decoration-[1.5px]">
                 {res.title}
               </span>
               <div
@@ -251,7 +248,7 @@ export function MaterialList({
           >
             <ResourceBadge kind={res.kind} />
             <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-              <span className="min-w-0 w-full truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)] sm:w-auto sm:flex-1">
+              <span className="min-w-0 w-full truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)]/70 underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)] group-hover:decoration-dotted group-hover:decoration-[1.5px] sm:w-auto sm:flex-1">
                 {res.title}
               </span>
               <span
@@ -287,7 +284,7 @@ export function MaterialList({
         >
           <ResourceBadge kind={res.kind} />
           <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
-            <span className="min-w-0 w-full truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)] sm:w-auto sm:flex-1">
+            <span className="min-w-0 w-full truncate text-sm font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)]/70 underline-offset-2 group-hover:text-[var(--accent-purple)] group-hover:decoration-[var(--accent-purple)] group-hover:decoration-dotted group-hover:decoration-[1.5px] sm:w-auto sm:flex-1">
               {res.title}
             </span>
             <span

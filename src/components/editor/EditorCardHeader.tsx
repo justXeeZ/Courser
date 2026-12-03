@@ -138,7 +138,7 @@ export const EditorCardHeader = forwardRef<HTMLDivElement, EditorCardHeaderProps
           {extraTags}
         </button>
 
-        <div className="flex shrink-0 items-center gap-1 max-sm:gap-6">
+        <div className="flex shrink-0 items-center gap-1 max-sm:gap-1.5">
           {reorderProps && (
             <ReorderButtons
               canMoveUp={reorderProps.canMoveUp}
@@ -150,7 +150,7 @@ export const EditorCardHeader = forwardRef<HTMLDivElement, EditorCardHeaderProps
           )}
           <DangerButton
             size="xs"
-            touchTarget44
+            touchTargetCompact
             disabled={deleteProps.disabled}
             onClick={deleteProps.onDelete}
             title={deleteProps.title}

@@ -504,10 +504,27 @@ export function useCourseEditorDraft(slug: string | undefined) {
     if (!hasActiveEditorLease({ excludeTabId: getEditorTabId() })) {
       void garbageCollectFiles(collectReferencedFileIds(nextCourses)).catch(() => {});
     }
-    if (redirectTarget) {
-      if (onNavigate) onNavigate(redirectTarget);
-      else if (redirectTarget === '__BACK__') navigate(-1);
-      else navigate(redirectTarget);
+    let effectiveRedirectTarget = redirectTarget;
+    if (
+      isEditing &&
+      slug &&
+      savedSlug !== slug &&
+      effectiveRedirectTarget &&
+      effectiveRedirectTarget !== '__BACK__'
+    ) {
+      const oldCoursePath = `/course/${slug}`;
+      if (
+        effectiveRedirectTarget === oldCoursePath ||
+        effectiveRedirectTarget.startsWith(`${oldCoursePath}?`) ||
+        effectiveRedirectTarget.startsWith(`${oldCoursePath}#`)
+      ) {
+        effectiveRedirectTarget = `/course/${savedSlug}${effectiveRedirectTarget.slice(oldCoursePath.length)}`;
+      }
+    }
+    if (effectiveRedirectTarget) {
+      if (onNavigate) onNavigate(effectiveRedirectTarget);
+      else if (effectiveRedirectTarget === '__BACK__') navigate(-1);
+      else navigate(effectiveRedirectTarget);
     } else {
       navigate(`/course/${savedSlug}`);
     }

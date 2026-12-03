@@ -114,35 +114,6 @@ export function MaterialRow({
           })}
         />
 
-        <div className="order-3 flex shrink-0 items-center gap-1 max-sm:gap-6 sm:order-4">
-          <button
-            type="button"
-            onClick={() => onUpdate({ recommended: res.recommended ? undefined : true })}
-            aria-pressed={Boolean(res.recommended)}
-            aria-label={res.recommended ? 'Unpin recommended material' : 'Pin as recommended'}
-            title={res.recommended ? 'Pinned as recommended' : 'Pin as recommended'}
-            className={`inline-flex items-center gap-1 rounded border px-1.5 py-1 text-[11px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2 ${
-              res.recommended
-                ? 'border-[var(--recommended-border)] bg-[var(--recommended-label-bg)] text-[var(--recommended-accent)]'
-                : 'border-[var(--border-strong)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Pin className="h-3 w-3" />
-          </button>
-
-          <ReorderButtons
-            canMoveUp={canMoveUp}
-            canMoveDown={canMoveDown}
-            onMove={onMove}
-            upLabel="Move material up"
-            downLabel="Move material down"
-          />
-
-          <DangerButton size="xs" onClick={onRemove} title="Delete material" aria-label="Remove material">
-            <Trash2 className="h-3 w-3" />
-          </DangerButton>
-        </div>
-
         <div
           data-testid="material-source-row"
           className="order-4 flex w-full items-center gap-1.5 sm:contents"
@@ -193,6 +164,35 @@ export function MaterialRow({
               onRemoveFile={onRemoveFile}
             />
           )}
+        </div>
+
+        <div className="order-3 flex shrink-0 items-center gap-1 max-sm:gap-1.5 sm:order-4">
+          <button
+            type="button"
+            onClick={() => onUpdate({ recommended: res.recommended ? undefined : true })}
+            aria-pressed={Boolean(res.recommended)}
+            aria-label={res.recommended ? 'Unpin recommended material' : 'Pin as recommended'}
+            title={res.recommended ? 'Pinned as recommended' : 'Pin as recommended'}
+            className={`inline-flex items-center gap-1 rounded border px-1.5 py-1 text-[11px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2 ${
+              res.recommended
+                ? 'border-[var(--recommended-border)] bg-[var(--recommended-label-bg)] text-[var(--recommended-accent)]'
+                : 'border-[var(--border-strong)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Pin className="h-3 w-3" />
+          </button>
+
+          <ReorderButtons
+            canMoveUp={canMoveUp}
+            canMoveDown={canMoveDown}
+            onMove={onMove}
+            upLabel="Move material up"
+            downLabel="Move material down"
+          />
+
+          <DangerButton size="xs" onClick={onRemove} title="Delete material" aria-label="Remove material">
+            <Trash2 className="h-3 w-3" />
+          </DangerButton>
         </div>
       </div>
 

@@ -35,17 +35,19 @@ export function Navbar({ bookmarkCount, onOpenSearch }: NavbarProps) {
           </Link>
 
           <nav aria-label="Primary" className="flex items-center gap-3 text-sm text-slate-300 sm:gap-5">
-            <Link to="/" className="shrink-0 transition-colors hover:text-white">
+            <Link to="/" className="link-dotted shrink-0 transition-colors hover:text-white">
               Courses
             </Link>
             <Link
               to="/?tab=bookmarked"
               aria-label={`Bookmarked (${bookmarkCount})`}
               title={`Bookmarked (${bookmarkCount})`}
-              className="inline-flex shrink-0 items-center gap-1.5 transition-colors hover:text-white"
+              className="group inline-flex shrink-0 cursor-pointer items-center gap-1.5 transition-colors hover:text-white"
             >
               <Bookmark className="h-3.5 w-3.5 shrink-0 text-violet-400" aria-hidden="true" />
-              <span className="hidden sm:inline">Bookmarked</span>
+              <span className="hidden underline-offset-[3px] group-hover:underline group-hover:decoration-dotted group-hover:decoration-[1.5px] group-focus-visible:underline group-focus-visible:decoration-dotted group-focus-visible:decoration-[1.5px] sm:inline">
+                Bookmarked
+              </span>
               {bookmarkCount > 0 && (
                 <span className="rounded-full bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-slate-200">
                   {bookmarkCount}

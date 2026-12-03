@@ -19,6 +19,7 @@ export const ResourceKindSchema = z.enum([
   'slides',
   'video',
   'audio',
+  'playlist',
   'lab',
   'document',
   'textbook',

@@ -283,7 +283,10 @@ describe('MaterialViewerModal', () => {
     );
 
     expect(await screen.findByText('3 lines')).toBeInTheDocument();
-    expect(screen.getByText('def hello():')).toBeInTheDocument();
+    expect(
+      screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === 'def hello():')
+    ).toBeInTheDocument();
+    expect(screen.getByText('def').className).toContain('text-[var(--syntax-keyword)]');
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();

@@ -263,7 +263,7 @@ export function AssessmentBuilderModal({
       closeOnBackdropClick={false}
       maxWidthClass="max-w-5xl"
       backdropClassName="max-sm:p-2"
-      panelClassName="flex max-h-[92vh] flex-col overflow-hidden !rounded-xl"
+      panelClassName="flex h-[92dvh] sm:h-[min(90dvh,780px)] flex-col overflow-hidden !rounded-xl"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-2)] px-4 py-3">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">

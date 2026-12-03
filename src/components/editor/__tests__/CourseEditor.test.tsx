@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { BrowserRouter, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Link, MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { CourseProvider } from '@/store/CourseProvider';
 import { loadCoursesCatalog } from '@/store/useCourseStore';
 import { ProgressProvider } from '@/store/ProgressProvider';
@@ -25,7 +25,9 @@ import {
 import { MAX_IMPORT_FILE_BYTES } from '@/lib/materialValidation';
 import * as courseIds from '@/lib/courseIds';
 import { EXAMPLE_COURSE_EXPORT } from '@/data/exampleCourseExport';
+import { NavigationGuardProvider } from '@/context/NavigationGuardContext';
 import { CourseEditorPage } from '@/pages/CourseEditorPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 import App from '@/App';
 
 async function clearStoredFiles(): Promise<void> {
@@ -1515,7 +1517,16 @@ describe('CourseEditorPage & editor components', () => {
     expect(kindSelect.className).not.toContain('focus:border-blue-500');
 
     fireEvent.change(kindSelect, { target: { value: 'video' } });
+    expect(kindWrapper.className).toContain('bg-rose-300');
+
+    fireEvent.change(kindSelect, { target: { value: 'audio' } });
     expect(kindWrapper.className).toContain('bg-purple-300');
+
+    fireEvent.change(kindSelect, { target: { value: 'playlist' } });
+    expect(kindWrapper.className).toContain('bg-red-600');
+
+    fireEvent.change(kindSelect, { target: { value: 'course' } });
+    expect(kindWrapper.className).toContain('bg-orange-700');
 
     const matTitle = lessonScope.getByLabelText(/Material title/i);
     const matUrl = lessonScope.getByLabelText(/Material URL/i);
@@ -1563,22 +1574,30 @@ describe('CourseEditorPage & editor components', () => {
       )
     ).toBe(true);
 
-    // Custom field order: Type (1st) -> Toolbar (order-2 mobile / order-4 sm) -> Label (without e.g. Weight) -> Value
+    // Custom field order: Type (1st) -> Label -> Value -> Toolbar (order-2 mobile / col-span-2 sm)
     const typeSelect = spineScope.getByLabelText('Custom field 1 type');
     const labelInput = spineScope.getByLabelText('Custom field 1 label') as HTMLInputElement;
     const valueInput = spineScope.getByLabelText('Custom field 1 value') as HTMLInputElement;
+    const removeFieldBtn = spineScope.getByRole('button', { name: 'Remove custom field 1' });
     expect(labelInput.placeholder).toBe('Label');
     expect(labelInput.placeholder).not.toContain('Weight');
     expect(
       Boolean(typeSelect.compareDocumentPosition(labelInput) & Node.DOCUMENT_POSITION_FOLLOWING)
     ).toBe(true);
+    expect(typeSelect.parentElement?.className).toContain('order-1');
     expect(typeSelect.parentElement?.className).toContain('flex-1');
+    expect(typeSelect.parentElement?.className).toContain('sm:order-none');
     expect(typeSelect.parentElement?.className).toContain('sm:col-span-2');
-    expect(typeSelect.parentElement?.parentElement?.className).toContain('sm:contents');
-    expect(labelInput.parentElement?.className).toContain('order-3');
-    expect(labelInput.parentElement?.className).toContain('sm:order-2');
-    expect(valueInput.parentElement?.className).toContain('order-4');
-    expect(valueInput.parentElement?.className).toContain('sm:order-3');
+    expect(typeSelect.parentElement?.parentElement?.className).toContain('flex-wrap');
+    expect(typeSelect.parentElement?.parentElement?.className).toContain('sm:grid-cols-12');
+    expect(labelInput.parentElement?.className).toContain('sm:col-span-4');
+    expect(valueInput.parentElement?.className).toContain('sm:col-span-4');
+    expect(labelInput.parentElement?.parentElement?.className).toContain('order-3');
+    expect(labelInput.parentElement?.parentElement?.className).toContain('sm:contents');
+    expect(removeFieldBtn.parentElement?.className).toContain('order-2');
+    expect(removeFieldBtn.parentElement?.className).toContain('max-sm:gap-1.5');
+    expect(removeFieldBtn.parentElement?.className).toContain('sm:order-none');
+    expect(removeFieldBtn.parentElement?.className).toContain('sm:col-span-2');
   });
 
   it('rejects reserved prototype-key slugs (constructor, prototype) in editor validation', () => {
@@ -2054,9 +2073,11 @@ describe('CourseEditorPage & editor components', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: /Import Course/i })).not.toBeInTheDocument();
     });
-    const dirtyAfterImport = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(dirtyAfterImport);
-    expect(dirtyAfterImport.defaultPrevented).toBe(true);
+    await waitFor(() => {
+      const dirtyAfterImport = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(dirtyAfterImport);
+      expect(dirtyAfterImport.defaultPrevented).toBe(true);
+    });
 
     // Save resets isDirty cleanly and navigates
     fireEvent.click(within(screen.getByTestId('editor-sticky-bar')).getByRole('button', { name: /^Save$/i }));
@@ -2528,5 +2549,229 @@ describe('CourseEditorPage & editor components', () => {
     expect(storedIds.length).toBeGreaterThanOrEqual(1);
     const restored = await getFile(storedIds[0]);
     expect(restored?.name).toBe('notes.txt');
+  });
+
+  it('exits cleanly on Discard Edits and Save & Leave under BrowserRouter basename="/Courser" without duplicate basename 404', () => {
+    const originalUrl =
+      `${window.location.pathname}${window.location.search}${window.location.hash}` || '/';
+    const slug = 'guide101-quick-start';
+    const editPath = `/Courser/course/${slug}/edit`;
+
+    function CourseDestination() {
+      const params = useParams();
+      const saved = loadCoursesCatalog().find((c) => c.slug === params.slug);
+      return (
+        <div data-testid="course-view-destination">
+          <span data-testid="dest-slug">{params.slug}</span>
+          <span data-testid="dest-title">{saved?.title ?? ''}</span>
+        </div>
+      );
+    }
+
+    function renderBasenameEditor() {
+      return render(
+        <BrowserRouter basename="/Courser">
+          <CourseProvider>
+            <ProgressProvider>
+              <NavigationGuardProvider>
+                <nav aria-label="Test links">
+                  <Link to="/">Catalog Nav Link</Link>
+                  <Link to={`/course/${slug}/edit`}>Same Editor Link</Link>
+                </nav>
+                <Routes>
+                  <Route path="/course/:slug/edit" element={<CourseEditorPage />} />
+                  <Route path="/course/:slug" element={<CourseDestination />} />
+                  <Route path="/" element={<div data-testid="catalog-destination">Catalog</div>} />
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </NavigationGuardProvider>
+            </ProgressProvider>
+          </CourseProvider>
+        </BrowserRouter>
+      );
+    }
+
+    try {
+      // 1) Discard Edits from in-page Back link returns to /Courser/course/<slug> without duplicate /Courser/ or 404
+      localStorage.clear();
+      window.history.replaceState(null, '', editPath);
+      const discardView = renderBasenameEditor();
+      const originalTitle = (screen.getByLabelText(/Course Title/i) as HTMLInputElement).value;
+
+      fireEvent.change(screen.getByLabelText(/Course Title/i), {
+        target: { value: 'Discarded Basename Edit' },
+      });
+      fireEvent.click(screen.getByRole('link', { name: /Back to /i }));
+      const discardDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
+      fireEvent.click(within(discardDialog).getByRole('button', { name: /Discard Edits/i }));
+
+      expect(screen.getByTestId('course-view-destination')).toBeInTheDocument();
+      expect(screen.queryByText(/404 — Page Not Found/i)).not.toBeInTheDocument();
+      expect(window.location.pathname).toBe(`/Courser/course/${slug}`);
+      expect(screen.getByTestId('dest-title')).toHaveTextContent(originalTitle);
+      expect(
+        loadCoursesCatalog().find((c) => c.slug === slug)?.title
+      ).toBe(originalTitle);
+      discardView.unmount();
+
+      // 2) Save & Leave from in-page Back link persists edits and returns to /Courser/course/<slug>
+      localStorage.clear();
+      window.history.replaceState(null, '', editPath);
+      const saveView = renderBasenameEditor();
+
+      fireEvent.change(screen.getByLabelText(/Course Title/i), {
+        target: { value: 'Saved Basename Edit' },
+      });
+      fireEvent.click(screen.getByRole('link', { name: /Back to /i }));
+      const saveDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
+      fireEvent.click(within(saveDialog).getByRole('button', { name: /Save & Leave/i }));
+
+      expect(screen.getByTestId('course-view-destination')).toBeInTheDocument();
+      expect(screen.queryByText(/404 — Page Not Found/i)).not.toBeInTheDocument();
+      expect(window.location.pathname).toBe(`/Courser/course/${slug}`);
+      expect(screen.getByTestId('dest-title')).toHaveTextContent('Saved Basename Edit');
+      expect(
+        loadCoursesCatalog().find((c) => c.slug === slug)?.title
+      ).toBe('Saved Basename Edit');
+      saveView.unmount();
+
+      // 3) Save & Leave after renaming slug navigates to /Courser/course/<new-slug> and persists
+      localStorage.clear();
+      window.history.replaceState(null, '', editPath);
+      const renameView = renderBasenameEditor();
+      const newSlug = 'guide101-renamed-basename';
+
+      fireEvent.change(screen.getByLabelText(/URL Slug/i), {
+        target: { value: newSlug },
+      });
+      fireEvent.change(screen.getByLabelText(/Course Title/i), {
+        target: { value: 'Renamed Basename Course' },
+      });
+      fireEvent.click(screen.getByRole('link', { name: /Back to /i }));
+      const renameDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
+      fireEvent.click(within(renameDialog).getByRole('button', { name: /Save & Leave/i }));
+
+      expect(screen.getByTestId('course-view-destination')).toBeInTheDocument();
+      expect(screen.queryByText(/404 — Page Not Found/i)).not.toBeInTheDocument();
+      expect(window.location.pathname).toBe(`/Courser/course/${newSlug}`);
+      expect(screen.getByTestId('dest-slug')).toHaveTextContent(newSlug);
+      expect(
+        loadCoursesCatalog().find((c) => c.slug === newSlug)?.title
+      ).toBe('Renamed Basename Course');
+      renameView.unmount();
+
+      // 4) Discard Edits from root catalog link (<Link to="/">) navigates to /Courser without duplicating basename
+      localStorage.clear();
+      window.history.replaceState(null, '', editPath);
+      const rootLinkView = renderBasenameEditor();
+
+      fireEvent.change(screen.getByLabelText(/Course Title/i), {
+        target: { value: 'Dirty For Root Link' },
+      });
+      fireEvent.click(screen.getByRole('link', { name: 'Catalog Nav Link' }));
+      const rootDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
+      fireEvent.click(within(rootDialog).getByRole('button', { name: /Discard Edits/i }));
+
+      expect(screen.getByTestId('catalog-destination')).toBeInTheDocument();
+      expect(screen.queryByText(/404 — Page Not Found/i)).not.toBeInTheDocument();
+      expect(
+        window.location.pathname === '/Courser' || window.location.pathname === '/Courser/'
+      ).toBe(true);
+      rootLinkView.unmount();
+
+      // 5) Clicking an anchor pointing to current editor pathname while dirty does not open UnsavedChangesDialog
+      localStorage.clear();
+      window.history.replaceState(null, '', editPath);
+      const samePathView = renderBasenameEditor();
+
+      fireEvent.change(screen.getByLabelText(/Course Title/i), {
+        target: { value: 'Dirty Same Path Check' },
+      });
+      fireEvent.click(screen.getByRole('link', { name: 'Same Editor Link' }));
+      expect(screen.queryByRole('dialog', { name: /Unsaved changes/i })).not.toBeInTheDocument();
+      samePathView.unmount();
+    } finally {
+      window.history.replaceState(null, '', originalUrl);
+    }
+  });
+
+  it('orders MaterialRow & CustomFieldsEditor DOM for logical Tab traversal and uses compact mobile gaps & single-line UnsavedChangesDialog', () => {
+    renderEditor('/editor/new');
+
+    // 1. EditorCardHeader compact mobile gap + compact delete hit target
+    const chHeader = document.querySelector('[data-sticky-header="chapter"]') as HTMLElement;
+    const deleteChBtn = within(chHeader).getByRole('button', { name: 'Delete chapter' });
+    expect(deleteChBtn.parentElement).toHaveClass('max-sm:gap-1.5');
+    expect(deleteChBtn).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:-inset-x-0.5');
+
+    // 2. MaterialRow logical DOM/Tab order: Kind < Title < Link/Upload < URL < Pin < Move Up < Move Down < Delete
+    const lessonCard = document.querySelector('[data-edit-lesson]') as HTMLElement;
+    const lessonScope = within(lessonCard);
+    fireEvent.click(lessonScope.getByRole('button', { name: /Add Material/i }));
+
+    const kindSelect = lessonScope.getByLabelText('Resource kind');
+    const matTitle = lessonScope.getByLabelText('Material title');
+    const sourceRow = lessonScope.getByTestId('material-source-row');
+    const linkBtn = within(sourceRow).getByRole('button', { name: 'Link' });
+    const matUrl = within(sourceRow).getByLabelText('Material URL');
+    const pinBtn = lessonScope.getByRole('button', { name: 'Pin as recommended' });
+    const moveUpMatBtn = lessonScope.getByRole('button', { name: 'Move material up' });
+    const moveDownMatBtn = lessonScope.getByRole('button', { name: 'Move material down' });
+    const removeMatBtn = lessonScope.getByRole('button', { name: 'Remove material' });
+
+    expect(removeMatBtn.parentElement).toHaveClass('max-sm:gap-1.5');
+    const matOrder = [
+      kindSelect,
+      matTitle,
+      linkBtn,
+      matUrl,
+      pinBtn,
+      moveUpMatBtn,
+      moveDownMatBtn,
+      removeMatBtn,
+    ];
+    for (let i = 0; i < matOrder.length - 1; i += 1) {
+      expect(
+        Boolean(matOrder[i].compareDocumentPosition(matOrder[i + 1]) & Node.DOCUMENT_POSITION_FOLLOWING)
+      ).toBe(true);
+    }
+
+    // 3. CustomFieldsEditor logical DOM/Tab order: Type < Label < Value < Move Up < Move Down < Remove
+    const stickyBar = screen.getByTestId('editor-sticky-bar');
+    fireEvent.click(within(stickyBar).getByRole('button', { name: /^Add$/i }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Add Supplement/i }));
+    const supCard = document.querySelector('[data-edit-supplement]') as HTMLElement;
+    const supScope = within(supCard);
+    fireEvent.click(supScope.getByRole('button', { name: /Add Field/i }));
+
+    const fieldOrder = [
+      supScope.getByLabelText('Custom field 1 type'),
+      supScope.getByLabelText('Custom field 1 label'),
+      supScope.getByLabelText('Custom field 1 value'),
+      supScope.getByRole('button', { name: 'Move custom field 1 up' }),
+      supScope.getByRole('button', { name: 'Move custom field 1 down' }),
+      supScope.getByRole('button', { name: 'Remove custom field 1' }),
+    ];
+    for (let i = 0; i < fieldOrder.length - 1; i += 1) {
+      expect(
+        Boolean(
+          fieldOrder[i].compareDocumentPosition(fieldOrder[i + 1]) & Node.DOCUMENT_POSITION_FOLLOWING
+        )
+      ).toBe(true);
+    }
+
+    // 4. UnsavedChangesDialog mobile single-line responsive classes
+    fireEvent.click(screen.getByRole('link', { name: /All Courses/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Unsaved changes' });
+    expect(dialog).toHaveClass('p-4', 'sm:p-6');
+
+    const keepBtn = within(dialog).getByRole('button', { name: 'Keep Editing' });
+    const discardBtn = within(dialog).getByRole('button', { name: 'Discard Edits' });
+    const saveBtn = within(dialog).getByRole('button', { name: 'Save & Leave' });
+    expect(keepBtn.parentElement).toHaveClass('gap-1.5', 'sm:gap-2');
+    for (const btn of [keepBtn, discardBtn, saveBtn]) {
+      expect(btn).toHaveClass('whitespace-nowrap', 'max-sm:px-2', 'max-sm:text-[11px]');
+    }
+    expect(saveBtn).toHaveClass('max-sm:gap-1');
   });
 });

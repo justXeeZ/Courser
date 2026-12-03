@@ -155,14 +155,14 @@ export function CatalogPage() {
             <button
               type="button"
               onClick={() => setBackupModalOpen(true)}
-              className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent-purple)]"
+              className="link-dotted inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent-purple)]"
             >
               <Download className="h-3.5 w-3.5" />
               Backup &amp; Restore Progress
             </button>
             <Link
               to="/docs/data-formats"
-              className="font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent-purple)]"
+              className="link-dotted font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent-purple)]"
             >
               Data formats →
             </Link>

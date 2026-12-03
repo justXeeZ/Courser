@@ -83,127 +83,125 @@ export function CustomFieldsEditor({
 
               return (
                 <div key={fIdx} className="space-y-1.5 p-2.5">
-                  <div className="grid grid-cols-12 items-start gap-2">
-                    {/* Mobile Row 1: Category dropdown spans remaining space beside Toolbar; Desktop: sm:contents */}
-                    <div className="order-1 col-span-12 flex items-center gap-2 sm:contents">
-                      {/* Category dropdown: 1st on both mobile and desktop */}
-                      <div className="min-w-0 flex-1 sm:order-1 sm:col-span-2">
-                        <select
-                          value={field.type}
-                          onChange={(e) => {
-                            const nextType = e.target.value as CustomFieldType;
-                            const next = customFields.map((f, idx) =>
-                              idx === fIdx ? { ...f, type: nextType } : f
-                            );
-                            onChange(next);
-                          }}
-                          aria-label={`Custom field ${fIdx + 1} type`}
-                          className={fieldInputClass({ size: 'xs' })}
-                        >
-                          {FIELD_TYPES.map((ft) => (
-                            <option key={ft.value} value={ft.value}>
-                              {ft.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Toolbar: beside category on mobile, end on desktop */}
-                      <div className="flex shrink-0 items-center justify-end gap-1 max-sm:gap-6 sm:order-4 sm:col-span-2">
-                        <ReorderButtons
-                          canMoveUp={fIdx > 0}
-                          canMoveDown={fIdx < customFields.length - 1}
-                          onMove={(dir) => moveField(fIdx, dir)}
-                          upLabel={`Move custom field ${fIdx + 1} up`}
-                          downLabel={`Move custom field ${fIdx + 1} down`}
-                        />
-                        <DangerButton
-                          size="xs"
-                          onClick={() =>
-                            onChange(customFields.filter((_, idx) => idx !== fIdx))
-                          }
-                          aria-label={`Remove custom field ${fIdx + 1}`}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </DangerButton>
-                      </div>
-                    </div>
-
-                    {/* Label: beside Value on mobile, 2nd on desktop */}
-                    <div className="order-3 col-span-6 sm:order-2 sm:col-span-4">
-                      <input
-                        type="text"
-                        value={field.label}
+                  <div className="flex flex-wrap items-center gap-2 sm:grid sm:grid-cols-12 sm:items-start">
+                    {/* Type dropdown: 1st visually on row 1 (mobile) & col 1-2 (desktop), 1st in Tab order */}
+                    <div className="order-1 min-w-0 flex-1 sm:order-none sm:col-span-2">
+                      <select
+                        value={field.type}
                         onChange={(e) => {
+                          const nextType = e.target.value as CustomFieldType;
                           const next = customFields.map((f, idx) =>
-                            idx === fIdx ? { ...f, label: e.target.value } : f
+                            idx === fIdx ? { ...f, type: nextType } : f
                           );
                           onChange(next);
                         }}
-                        placeholder="Label"
-                        aria-label={`Custom field ${fIdx + 1} label`}
-                        aria-invalid={Boolean(labelError)}
-                        data-error-key={labelErrorKey}
-                        data-field-error={labelError ? 'true' : undefined}
-                        className={fieldInputClass({
-                          size: 'xs',
-                          hasError: Boolean(labelError),
-                        })}
-                      />
-                      {labelError && (
-                        <p
-                          role="alert"
-                          className="mt-1 text-[11px] text-[var(--status-danger-text)]"
-                        >
-                          {labelError}
-                        </p>
-                      )}
+                        aria-label={`Custom field ${fIdx + 1} type`}
+                        className={fieldInputClass({ size: 'xs' })}
+                      >
+                        {FIELD_TYPES.map((ft) => (
+                          <option key={ft.value} value={ft.value}>
+                            {ft.label}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
-                    {/* Value: beside Label on mobile, 3rd on desktop */}
-                    <div className="order-4 col-span-6 sm:order-3 sm:col-span-4">
-                      {field.type === 'date' ? (
-                        <DateFieldInput
-                          value={field.value}
-                          onChange={(nextValue) => {
-                            const next = customFields.map((f, idx) =>
-                              idx === fIdx ? { ...f, value: nextValue } : f
-                            );
-                            onChange(next);
-                          }}
-                          ariaLabelPrefix={`Custom field ${fIdx + 1}`}
-                          hasError={Boolean(valueError)}
-                          errorKey={valueErrorKey}
-                        />
-                      ) : (
+                    {/* Label + Value: row 2 on mobile (order-3), directly in 12-col grid on desktop (sm:contents), 2nd & 3rd in Tab order */}
+                    <div className="order-3 grid w-full grid-cols-2 items-start gap-2 sm:contents">
+                      <div className="min-w-0 sm:col-span-4">
                         <input
                           type="text"
-                          value={field.value}
+                          value={field.label}
                           onChange={(e) => {
                             const next = customFields.map((f, idx) =>
-                              idx === fIdx ? { ...f, value: e.target.value } : f
+                              idx === fIdx ? { ...f, label: e.target.value } : f
                             );
                             onChange(next);
                           }}
-                          placeholder={field.type === 'link' ? 'https://...' : 'Value'}
-                          aria-label={`Custom field ${fIdx + 1} value`}
-                          aria-invalid={Boolean(valueError)}
-                          data-error-key={valueErrorKey}
-                          data-field-error={valueError ? 'true' : undefined}
+                          placeholder="Label"
+                          aria-label={`Custom field ${fIdx + 1} label`}
+                          aria-invalid={Boolean(labelError)}
+                          data-error-key={labelErrorKey}
+                          data-field-error={labelError ? 'true' : undefined}
                           className={fieldInputClass({
                             size: 'xs',
-                            hasError: Boolean(valueError),
+                            hasError: Boolean(labelError),
                           })}
                         />
-                      )}
-                      {valueError && (
-                        <p
-                          role="alert"
-                          className="mt-1 text-[11px] text-[var(--status-danger-text)]"
-                        >
-                          {valueError}
-                        </p>
-                      )}
+                        {labelError && (
+                          <p
+                            role="alert"
+                            className="mt-1 text-[11px] text-[var(--status-danger-text)]"
+                          >
+                            {labelError}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 sm:col-span-4">
+                        {field.type === 'date' ? (
+                          <DateFieldInput
+                            value={field.value}
+                            onChange={(nextValue) => {
+                              const next = customFields.map((f, idx) =>
+                                idx === fIdx ? { ...f, value: nextValue } : f
+                              );
+                              onChange(next);
+                            }}
+                            ariaLabelPrefix={`Custom field ${fIdx + 1}`}
+                            hasError={Boolean(valueError)}
+                            errorKey={valueErrorKey}
+                          />
+                        ) : (
+                          <input
+                            type="text"
+                            value={field.value}
+                            onChange={(e) => {
+                              const next = customFields.map((f, idx) =>
+                                idx === fIdx ? { ...f, value: e.target.value } : f
+                              );
+                              onChange(next);
+                            }}
+                            placeholder={field.type === 'link' ? 'https://...' : 'Value'}
+                            aria-label={`Custom field ${fIdx + 1} value`}
+                            aria-invalid={Boolean(valueError)}
+                            data-error-key={valueErrorKey}
+                            data-field-error={valueError ? 'true' : undefined}
+                            className={fieldInputClass({
+                              size: 'xs',
+                              hasError: Boolean(valueError),
+                            })}
+                          />
+                        )}
+                        {valueError && (
+                          <p
+                            role="alert"
+                            className="mt-1 text-[11px] text-[var(--status-danger-text)]"
+                          >
+                            {valueError}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Toolbar: beside Type on mobile (order-2), end on desktop (sm:col-span-2), last in Tab order */}
+                    <div className="order-2 flex shrink-0 items-center justify-end gap-1 max-sm:gap-1.5 sm:order-none sm:col-span-2">
+                      <ReorderButtons
+                        canMoveUp={fIdx > 0}
+                        canMoveDown={fIdx < customFields.length - 1}
+                        onMove={(dir) => moveField(fIdx, dir)}
+                        upLabel={`Move custom field ${fIdx + 1} up`}
+                        downLabel={`Move custom field ${fIdx + 1} down`}
+                      />
+                      <DangerButton
+                        size="xs"
+                        onClick={() =>
+                          onChange(customFields.filter((_, idx) => idx !== fIdx))
+                        }
+                        aria-label={`Remove custom field ${fIdx + 1}`}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </DangerButton>
                     </div>
                   </div>
                 </div>

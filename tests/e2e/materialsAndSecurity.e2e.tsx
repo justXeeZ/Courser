@@ -287,7 +287,11 @@ describe('Area A3 — Tier 1: Material Viewer, R2 Leaving-App Modal & Uploads', 
     expect(within(tsDialog).getByText('1')).toBeInTheDocument();
     expect(within(tsDialog).getByText('2')).toBeInTheDocument();
     expect(
-      within(tsDialog).getByText('export const greet = (name: string) => `Hi ${name}`;')
+      within(tsDialog).getByText(
+        (_, el) =>
+          el?.tagName === 'SPAN' &&
+          el.textContent === 'export const greet = (name: string) => `Hi ${name}`;'
+      )
     ).toBeInTheDocument();
 
     const wrapBtn = within(tsDialog).getByRole('button', { name: 'Wrap' });

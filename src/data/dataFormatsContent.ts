@@ -92,7 +92,7 @@ export const EXAMPLE_COURSE_JSON = JSON.stringify(EXAMPLE_COURSE_EXPORT, null, 2
 export const EXAMPLE_ASSESSMENT_JSON = JSON.stringify(EXAMPLE_ASSESSMENT_EXPORT, null, 2);
 export const EXAMPLE_PROGRESS_JSON = JSON.stringify(EXAMPLE_PROGRESS_BACKUP, null, 2);
 
-export const LLM_AUTHORING_PROMPT = `Design a college course roadmap and output ONLY valid JSON (no markdown fences, no commentary) matching the ${BRAND.name} ".course.json" export envelope.
+export const LLM_AUTHORING_PROMPT = `Design a college course roadmap and provide the output as a downloadable .course.json file (named <slug>.course.json) containing ONLY valid JSON (no markdown fences, no commentary) matching the ${BRAND.name} ".course.json" export envelope — do not dump the raw JSON inline in chat unless file creation is unavailable in your environment.
 
 1. Envelope structure:
 {
@@ -186,7 +186,7 @@ Do not include "attachments".
 - Every ID in "prerequisites" must exist in this same course (import re-derives canonical IDs from code/titles and remaps prerequisites within the file automatically).
 - Do NOT invent or include any unlisted, extra, or time/duration fields—use ONLY the exact field names listed above.`;
 
-export const LLM_EXAM_PROMPT = `Design an interactive exam or assignment and output ONLY valid JSON (no markdown fences, no commentary) matching the ".assessment.json" export envelope.
+export const LLM_EXAM_PROMPT = `Design an interactive exam or assignment and provide the output as a downloadable .assessment.json file (named <topic>.assessment.json) containing ONLY valid JSON (no markdown fences, no commentary) matching the ".assessment.json" export envelope — do not dump the raw JSON inline in chat unless file creation is unavailable in your environment.
 
 1. Envelope structure:
 {
@@ -538,7 +538,7 @@ export const LESSON_RESOURCE_ROWS: readonly FieldRow[] = [
     field: 'kind',
     type: 'ResourceKind',
     required: 'Required',
-    details: 'One of the 10 ResourceKind tags listed below.',
+    details: `One of the ${RESOURCE_KINDS.length} ResourceKind tags listed below.`,
   },
   {
     field: 'recommended',
