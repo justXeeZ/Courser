@@ -213,8 +213,11 @@
   }
 
   .link-dotted {
-    cursor: pointer;
     text-underline-offset: 3px;
+  }
+
+  a.link-dotted {
+    cursor: pointer;
   }
 
   .link-dotted:hover,

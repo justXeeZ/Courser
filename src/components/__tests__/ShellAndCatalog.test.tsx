@@ -432,6 +432,7 @@ describe('ConfirmDialog dark mode and keyboard handling', () => {
     );
 
     const dialog = screen.getByRole('dialog', { name: 'Leaving Courser?' });
+    expect(dialog.querySelector('.rounded-full.bg-\\[var\\(--status-warning-bg\\)\\]')).not.toBeNull();
     expect(within(dialog).getByText('example.edu')).toBeInTheDocument();
     expect(within(dialog).getByText('https://example.edu/syllabus')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
@@ -469,6 +470,7 @@ describe('SearchModal, ExportCourseDialog, DrawerShell, and ProgressStrip Light/
     );
     const exportDialog = screen.getByRole('dialog', { name: 'Export Course' });
     expect(exportDialog).toHaveClass('bg-[var(--surface-1)]', 'border-[var(--border-subtle)]');
+    expect(exportDialog.querySelector('.rounded-full.bg-\\[var\\(--accent-purple-soft-bg\\)\\]')).not.toBeNull();
     expect(within(exportDialog).getByRole('button', { name: 'Close export dialog' })).toHaveClass(
       'max-sm:after:h-[44px]',
       'max-sm:after:w-[44px]'

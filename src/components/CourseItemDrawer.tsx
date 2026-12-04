@@ -572,7 +572,7 @@ export function CourseItemDrawer({
               <button
                 type="button"
                 onClick={() => onSelectItem?.(crumb.id)}
-                className={`${accent.breadcrumbHover} link-dotted`}
+                className={`${accent.breadcrumbHover} link-dotted cursor-pointer`}
               >
                 {crumb.title}
               </button>

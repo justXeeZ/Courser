@@ -4,12 +4,14 @@ export const TOUCH_TARGET_44_CLASS =
 export const TOUCH_TARGET_COMPACT_CLASS =
   "relative max-sm:after:absolute max-sm:after:-inset-x-0.5 max-sm:after:top-1/2 max-sm:after:h-[44px] max-sm:after:-translate-y-1/2 max-sm:after:content-['']";
 
-export type ButtonVariant = 'primary' | 'secondary' | 'solid' | 'danger-solid';
+export type ButtonVariant = 'primary' | 'secondary' | 'solid' | 'danger-solid' | 'dashed';
 export type ButtonSize = 'xs' | 'sm' | 'md';
+export type ButtonTone = 'neutral' | 'amber' | 'peach' | 'teal';
 
 export interface ButtonClassOptions {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  tone?: ButtonTone;
   touchTarget44?: boolean;
   touchTargetCompact?: boolean;
   className?: string;
@@ -27,6 +29,17 @@ const BUTTON_VARIANT_CLASSES: Record<ButtonVariant, string> = {
     'border border-transparent bg-[var(--solid-bg)] text-[var(--solid-text)] hover:bg-[var(--solid-bg-hover)]',
   'danger-solid':
     'border border-transparent bg-[var(--danger-solid-bg)] text-[var(--danger-solid-text)] hover:bg-[var(--danger-solid-hover)]',
+  dashed: 'dashed-box bg-[var(--surface-2)]',
+};
+
+const DASHED_TONE_CLASSES: Record<ButtonTone, string> = {
+  neutral:
+    'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]',
+  amber:
+    'text-[var(--tag-amber-text)] hover:border-[var(--tag-amber-border)] hover:bg-[var(--tag-amber-bg)]',
+  peach:
+    'text-[var(--tag-peach-text)] hover:border-[var(--tag-peach-border)] hover:bg-[var(--tag-peach-bg)]',
+  teal: 'text-[var(--tag-teal-text)] hover:border-[var(--tag-teal-border)] hover:bg-[var(--tag-teal-bg)]',
 };
 
 const BUTTON_SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -38,6 +51,7 @@ const BUTTON_SIZE_CLASSES: Record<ButtonSize, string> = {
 export function buttonClass({
   variant = 'secondary',
   size = 'md',
+  tone = 'neutral',
   touchTarget44 = false,
   touchTargetCompact = false,
   className = '',
@@ -45,6 +59,7 @@ export function buttonClass({
   return [
     BUTTON_BASE_CLASS,
     BUTTON_VARIANT_CLASSES[variant],
+    variant === 'dashed' ? DASHED_TONE_CLASSES[tone] : '',
     BUTTON_SIZE_CLASSES[size],
     touchTargetCompact ? TOUCH_TARGET_COMPACT_CLASS : touchTarget44 ? TOUCH_TARGET_44_CLASS : '',
     className,

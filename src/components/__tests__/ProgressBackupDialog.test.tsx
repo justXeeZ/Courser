@@ -37,7 +37,7 @@ describe('ProgressBackupDialog', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/50 MB/i);
   });
 
-  it('reads valid progress JSON file <= 50 MB, hides textarea with Loaded/Clear UI, and restores progress upon confirmation', async () => {
+  it('reads valid progress JSON file <= 50 MB, hides textarea with Loaded/Remove file UI, and restores progress upon confirmation', async () => {
     render(
       <ProgressProvider>
         <ProgressBackupDialog open={true} onClose={vi.fn()} />
@@ -72,12 +72,12 @@ describe('ProgressBackupDialog', () => {
     });
     expect(screen.queryByLabelText('Restore from JSON')).not.toBeInTheDocument();
     expect(screen.queryByText(/Browse File/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Clear$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Remove file$/i })).toBeInTheDocument();
     expect(document.querySelector('.text-\\[var\\(--accent-purple\\)\\]')).not.toBeNull();
     expect(screen.getByRole('button', { name: /^Restore Progress$/i })).toBeEnabled();
 
-    // Clear restores Browse File and textarea, and disables Restore Progress again
-    fireEvent.click(screen.getByRole('button', { name: /^Clear$/i }));
+    // Remove file restores Browse File and textarea, and disables Restore Progress again
+    fireEvent.click(screen.getByRole('button', { name: /^Remove file$/i }));
     expect(screen.getByLabelText('Restore from JSON')).toBeInTheDocument();
     expect(screen.getByText(/Browse File/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Restore Progress$/i })).toBeDisabled();

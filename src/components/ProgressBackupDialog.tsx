@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Download, FileUp, Upload, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Download, FileUp, Save, Upload } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ModalShell } from '@/components/ModalShell';
 import { Button } from '@/components/ui/Button';
-import { buttonClass, TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
+import { DialogHeader } from '@/components/ui/DialogHeader';
+import { FilePickerButton } from '@/components/ui/FilePickerButton';
 import { FormField } from '@/components/ui/FormField';
 import { fieldInputClass } from '@/components/ui/formFieldStyles';
 import { downloadBlob } from '@/lib/browserDownload';
@@ -115,21 +116,16 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
         onClose={onClose}
         ariaLabelledBy={titleId}
         maxWidthClass="max-w-md"
-        panelClassName="rounded-xl p-5"
+        panelClassName="p-5"
       >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 id={titleId} className="text-base font-bold text-[var(--text-primary)]">
-            Backup &amp; Restore Progress
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close backup dialog"
-            className={`${TOUCH_TARGET_44_CLASS} rounded-md bg-[var(--surface-2)] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <DialogHeader
+          icon={<Save className="h-5 w-5" />}
+          tone="accent"
+          title="Backup & Restore Progress"
+          titleId={titleId}
+          onClose={onClose}
+          closeLabel="Close backup dialog"
+        />
 
         {course && (
           <div
@@ -224,29 +220,17 @@ export function ProgressBackupDialog({ open, onClose, course }: ProgressBackupDi
                   setImportNotice(null);
                 }}
               >
-                Clear
+                Remove file
               </Button>
             ) : (
-              <label
-                className={buttonClass({
-                  variant: 'secondary',
-                  size: 'xs',
-                  className:
-                    'cursor-pointer gap-1 rounded px-2.5 text-[var(--text-primary)] focus-within:ring-2 focus-within:ring-[var(--border-focus)] focus-within:ring-offset-2',
-                })}
+              <FilePickerButton
+                accept=".json,application/json"
+                ariaLabel="Upload progress JSON file"
+                onFileSelect={(file) => void handleFileChange(file)}
+                className="gap-1 rounded px-2.5 text-[var(--text-primary)]"
               >
                 <span>Browse File</span>
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  aria-label="Upload progress JSON file"
-                  className="sr-only"
-                  onChange={(e) => {
-                    void handleFileChange(e.target.files?.[0]);
-                    e.target.value = '';
-                  }}
-                />
-              </label>
+              </FilePickerButton>
             )}
           </div>
 

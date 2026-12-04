@@ -110,7 +110,7 @@ export function MaterialRow({
           aria-label="Material title"
           className={fieldInputClass({
             size: 'xs',
-            className: 'order-2 min-w-0 flex-1 sm:min-w-[140px]',
+            className: 'order-3 w-full basis-full sm:order-2 sm:w-auto sm:basis-auto sm:min-w-[140px] sm:flex-1',
           })}
         />
 
@@ -148,7 +148,7 @@ export function MaterialRow({
               aria-label="Material URL"
               className={fieldInputClass({
                 size: 'xs',
-                className: 'min-w-0 flex-1 px-2.5 font-mono sm:order-5 sm:w-full sm:basis-full',
+                className: 'min-w-[130px] flex-1 px-2.5 font-mono sm:order-5 sm:w-full sm:basis-full',
               })}
             />
           )}
@@ -168,7 +168,7 @@ export function MaterialRow({
           )}
         </div>
 
-        <div className="order-3 flex shrink-0 items-center gap-1 max-sm:gap-1.5 sm:order-4">
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-1 max-sm:gap-1.5 sm:order-4 sm:ml-0">
           <button
             type="button"
             onClick={() => onUpdate({ recommended: res.recommended ? undefined : true })}

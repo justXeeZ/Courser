@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { AlertCircle, FileArchive, FileUp, Upload, X } from 'lucide-react';
+import { AlertCircle, FileArchive, FileUp, Upload } from 'lucide-react';
 import { ModalShell } from '@/components/ModalShell';
 import { Button } from '@/components/ui/Button';
-import { buttonClass, TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
+import { DialogHeader } from '@/components/ui/DialogHeader';
+import { FilePickerButton } from '@/components/ui/FilePickerButton';
 import { FormField } from '@/components/ui/FormField';
 import { fieldInputClass } from '@/components/ui/formFieldStyles';
 import { parseCourseImport, parseCourseZipImport } from '@/lib/courseExchange';
@@ -111,31 +112,19 @@ export function ImportCourseDialog({
       maxWidthClass="max-w-lg"
       panelClassName="p-5"
     >
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]">
-            <Upload className="h-4 w-4" />
-          </span>
-          <div>
-            <h2 className="text-base font-bold text-[var(--text-primary)]">
-              Import Course
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Upload a <code className="font-mono">.course.zip</code> archive, a{' '}
-              <code className="font-mono">.course.json</code> export, or paste course JSON.
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close import dialog"
-          className={`${TOUCH_TARGET_44_CLASS} rounded-md bg-[var(--surface-2)] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      <DialogHeader
+        icon={<Upload className="h-5 w-5" />}
+        tone="accent"
+        title="Import Course"
+        subtitle={
+          <>
+            Upload a <code className="font-mono">.course.zip</code> archive, a{' '}
+            <code className="font-mono">.course.json</code> export, or paste course JSON.
+          </>
+        }
+        onClose={onClose}
+        closeLabel="Close import dialog"
+      />
 
       <div className="space-y-3">
         <div className="dashed-box flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--surface-inset)] px-3 py-2.5">
@@ -169,29 +158,17 @@ export function ImportCourseDialog({
                 setError(null);
               }}
             >
-              Clear
+              Remove file
             </Button>
           ) : (
-            <label
-              className={buttonClass({
-                variant: 'secondary',
-                size: 'xs',
-                className:
-                  'cursor-pointer gap-1 rounded px-2.5 text-[var(--text-primary)] focus-within:ring-2 focus-within:ring-[var(--border-focus)] focus-within:ring-offset-2',
-              })}
+            <FilePickerButton
+              accept=".zip,.course.zip,.json,.course.json,application/zip,application/json"
+              ariaLabel="Upload course file"
+              onFileSelect={(file) => void handleFileChange(file)}
+              className="gap-1 rounded px-2.5 text-[var(--text-primary)]"
             >
               <span>Browse File</span>
-              <input
-                type="file"
-                accept=".zip,.course.zip,.json,.course.json,application/zip,application/json"
-                aria-label="Upload course file"
-                className="sr-only"
-                onChange={(e) => {
-                  void handleFileChange(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-            </label>
+            </FilePickerButton>
           )}
         </div>
 

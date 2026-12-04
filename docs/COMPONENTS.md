@@ -9,12 +9,14 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
 ### UI Primitives (`src/components/ui/`)
 | Component / Module | Path | Purpose & Usage Notes |
 |---|---|---|
-| `Button` | `src/components/ui/Button.tsx` | Semantic button primitive (`primary`, `secondary`, `solid`, `danger-solid`; sizes `xs`, `sm`, `md`; optional `touchTarget44`, `touchTargetCompact`). |
+| `Button` | `src/components/ui/Button.tsx` | Semantic button primitive (`primary`, `secondary`, `solid`, `danger-solid`, `dashed`; optional `tone`: `neutral`, `amber`, `peach`, `teal`; sizes `xs`, `sm`, `md`; optional `touchTarget44`, `touchTargetCompact`). |
 | `DangerButton` | `src/components/ui/DangerButton.tsx` | Semantic danger-outline delete/remove button (`--status-danger-*` / `--danger-solid-*`; sizes `xs`, `sm`, `md`; optional `touchTarget44`, `touchTargetCompact`). |
+| `DialogHeader` | `src/components/ui/DialogHeader.tsx` | Shared compact modal header with circular (`rounded-full`) semantic icon badge (`accent` / `warning` / `danger`), title, optional subtitle, and optional `X` close button (`TOUCH_TARGET_44_CLASS`). |
+| `FilePickerButton` | `src/components/ui/FilePickerButton.tsx` | Shared accessible file-picker trigger (`buttonClass` + `sr-only` `<input type="file">`) that resets `value` after selection; used across `MaterialUploadPanel`, `MaterialInteractivePanel`, `ImportCourseDialog`, `ProgressBackupDialog`, `AssessmentSettingsBar`, and `QuestionEditorPane`. |
 | `EmptyState` | `src/components/ui/EmptyState.tsx` | Shared `.dashed-box` empty-state container (`text-[var(--text-muted)]`, optional `role="status"`), used in `MaterialList` and `AssessmentResultsPhase`. |
 | `CodeBlock` | `src/components/ui/CodeBlock.tsx` | Syntax-highlighted `<pre><code>` viewer backed by `syntaxHighlight.ts` and `--syntax-*` tokens (`--surface-inset`, `--border-subtle`), used in `DataFormatsSections`. |
 | `FormField` | `src/components/ui/FormField.tsx` | Standard form field wrapper (`<label>`, optional `headerRight`, hint, and `role="alert"` inline error). |
-| `buttonStyles` | `src/components/ui/buttonStyles.ts` | Exports `TOUCH_TARGET_44_CLASS` (`44×44px` `< sm` `::after` hit area), `TOUCH_TARGET_COMPACT_CLASS` (`-inset-x-0.5` × `44px` `< sm` compact hit strip), `buttonClass`, `dangerButtonClass`, `ghostIconButtonClass` (`neutral` / `danger` / `purple` icon-only actions without hover background fills), and variant/size/tone types. |
+| `buttonStyles` | `src/components/ui/buttonStyles.ts` | Exports `TOUCH_TARGET_44_CLASS` (`44×44px` `< sm` `::after` hit area), `TOUCH_TARGET_COMPACT_CLASS` (`-inset-x-0.5` × `44px` `< sm` compact hit strip), `buttonClass`, `dangerButtonClass`, `ghostIconButtonClass` (`neutral` / `danger` / `purple` icon-only actions without hover background fills), and variant/size/tone types (`ButtonTone` for `dashed`). |
 | `formFieldStyles` | `src/components/ui/formFieldStyles.ts` | Exports `fieldInputClass` (`xs` / `sm`, `hasError` state, `--surface-inset` / `--border-strong` / `--border-focus`). |
 
 ### App Shell, Navigation & Catalog
@@ -28,8 +30,8 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
 | `SearchModal` | `src/components/SearchModal.tsx` | Global `Ctrl/Cmd+K` and `/` command palette searching courses, departments, chapters, lessons, and supplements inside `ModalShell`. |
 | `ModalShell` | `src/components/ModalShell.tsx` | Shared modal backdrop (`--backdrop-modal`), surface card, `useDialogFocus` wiring, and `center`/`top` alignment. |
 | `ModalLoadingFallback` | `src/components/ModalLoadingFallback.tsx` | `<Suspense>` fallback overlay for lazy-loaded modals (`MaterialViewerModal`, `AssessmentRunnerModal`, `AssessmentBuilderModal`, `ImportCourseDialog`). |
-| `ConfirmDialog` | `src/components/ConfirmDialog.tsx` | Shared confirmation modal built on `ModalShell`; supports `variant="danger"` (destructive actions) and `variant="external"` (leaving-app confirmation with target hostname/URL preview). |
-| `ProgressBackupDialog` | `src/components/ProgressBackupDialog.tsx` | Per-course (`CoursePage`) and all-courses (`CatalogPage`) progress JSON download & restore modal (`ModalShell`, 50 MB pre-read guard, `downloadBlob`). |
+| `ConfirmDialog` | `src/components/ConfirmDialog.tsx` | Shared confirmation modal built on `ModalShell` and `DialogHeader`; supports `variant="danger"` (destructive actions) and `variant="external"` (leaving-app confirmation with target hostname/URL preview). |
+| `ProgressBackupDialog` | `src/components/ProgressBackupDialog.tsx` | Per-course (`CoursePage`) and all-courses (`CatalogPage`) progress JSON download & restore modal (`ModalShell`, `DialogHeader`, `FilePickerButton`, `"Remove file"` reset, 50 MB pre-read guard, `downloadBlob`). |
 
 ### Course Study Views & Drawers
 | Component | Path | Purpose & Usage Notes |
@@ -88,20 +90,20 @@ Check this registry during the **Reuse-First Gate** ([`CHANGE_PROTOCOL.md`](./CH
 | `EditorCardHeader` | `src/components/editor/EditorCardHeader.tsx` | Shared sticky header (`--surface-editor-header`) for `primary` and `nested` cards across `amber`, `peach`, and `teal` accents (`max-sm:gap-1.5` mobile toolbar, `touchTargetCompact` delete button). |
 | `CourseMetadataSection` | `src/components/editor/CourseMetadataSection.tsx` | Course Metadata card (`data-edit-metadata="true"`, Code, Title, Department, Year, Semester radios, Credits, Slug, Description). |
 | `EditorPreviewPanel` | `src/components/editor/EditorPreviewPanel.tsx` | Live SVG preview card wrapping `<CourseTreeCanvas framed={false} ... />` with lazy rekeyed layout. |
-| `UnsavedChangesDialog` | `src/components/editor/UnsavedChangesDialog.tsx` | Unsaved changes `ModalShell` (`Keep Editing`, `Discard Edits`, `Save & Leave` styled to fit on a single line on mobile). |
+| `UnsavedChangesDialog` | `src/components/editor/UnsavedChangesDialog.tsx` | Unsaved changes `ModalShell` + `DialogHeader` (`Keep Editing`, `Discard Edits`, and `Save` on mobile / `<Save /> Save & Leave` on desktop `sm:+`, fitting one line at `375px`). |
 | `ChapterEditorCard` | `src/components/editor/ChapterEditorCard.tsx` | Chapter form card (metadata, `From → To` week range via `weekRange.ts`, lessons, chapter supplements, materials, prerequisites). |
 | `LessonEditorCard` | `src/components/editor/LessonEditorCard.tsx` | Sub-lesson form card (title, summary, side, notes, materials, prerequisites, lesson child supplements). |
 | `SupplementEditorCard` | `src/components/editor/SupplementEditorCard.tsx` | Unified supplement editor supporting all 4 placements (`spine`, `spine-child`, `chapter`, `lesson`). |
 | `CustomFieldsEditor` | `src/components/editor/CustomFieldsEditor.tsx` | Typed custom fields (`text`, `link`, `badge`, `date`) editor for supplements (`max-sm:gap-1.5` mobile toolbar, CSS `order-*`/`sm:contents` preserving visual layout with logical `Tab` order). |
 | `DateFieldInput` | `src/components/editor/DateFieldInput.tsx` | Segmented auto-advancing `DD/MM/YYYY` date input. |
 | `MaterialsEditor` | `src/components/editor/MaterialsEditor.tsx` | Container for `RecommendedGroupBox` + regular material rows powered by `useMaterialsEditorState`, plus `ConfirmDialog` and lazy `AssessmentBuilderModal`. |
-| `MaterialRow` | `src/components/editor/MaterialRow.tsx` | Single material row UI (`max-sm:gap-1.5` toolbar, logical DOM `Tab` order via CSS `order-*`/`sm:contents`, Link/Upload/Interactive mode toggle, `MaterialUploadDropzone`/`MaterialUploadPanel`, `MaterialInteractivePanel`). |
-| `MaterialUploadPanel` | `src/components/editor/MaterialUploadPanel.tsx` | Exports `MaterialUploadDropzone` and `MaterialUploadPanel` (file metadata, extension hint, upload validation feedback). |
-| `MaterialInteractivePanel` | `src/components/editor/MaterialInteractivePanel.tsx` | Interactive exam/assignment summary, Builder trigger, inline `.assessment.json` import, and export trigger. |
+| `MaterialRow` | `src/components/editor/MaterialRow.tsx` | Single material row UI (`max-sm:gap-1.5` toolbar opposite `Kind` on mobile row 1, full-width `Title` on mobile row 2, Link/Upload/Interactive + URL/upload payload below, logical DOM `Tab` order via CSS `order-*`/`sm:contents`). |
+| `MaterialUploadPanel` | `src/components/editor/MaterialUploadPanel.tsx` | Exports `MaterialUploadDropzone` (`.dashed-box` + drag highlight, `FilePickerButton`, `"Remove file"`) and `MaterialUploadPanel` (file metadata, extension hint, upload validation feedback). |
+| `MaterialInteractivePanel` | `src/components/editor/MaterialInteractivePanel.tsx` | Interactive exam/assignment summary (`.dashed-box` empty prompt), Builder trigger, inline `.assessment.json` import, and export trigger. |
 | `PrerequisitePicker` | `src/components/editor/PrerequisitePicker.tsx` | Collapsible grouped same-course prerequisite selector. |
 | `ReorderButtons` | `src/components/editor/ReorderButtons.tsx` | Up/Down square icon button pair (`TOUCH_TARGET_COMPACT_CLASS`, `max-sm:gap-1.5`) used across `EditorCardHeader`, `CustomFieldsEditor`, `MaterialRow`, and `QuestionListSidebar`. |
 | `ResourceKindSelect` | `src/components/editor/ResourceKindSelect.tsx` | Tag-colored `<select>` for `ResourceKind` using `RESOURCE_BADGE_STYLES`. |
-| `ImportCourseDialog` | `src/components/editor/ImportCourseDialog.tsx` | Lazy-loaded `.course.zip` / `.course.json` file upload (unified `Loaded:` + `Clear` bar) or JSON paste modal (`ModalShell`, 50 MB JSON guard) on `/editor/new`. |
+| `ImportCourseDialog` | `src/components/editor/ImportCourseDialog.tsx` | Lazy-loaded `.course.zip` / `.course.json` file upload (`DialogHeader`, `FilePickerButton`, unified `Loaded:` + `"Remove file"` bar) or JSON paste modal (`ModalShell`, 50 MB JSON guard) on `/editor/new`. |
 | `DataFormatsShared` | `src/components/formats/DataFormatsShared.tsx` | `CopyJsonButton` (`useCopyToClipboard`) and `SchemaTable` (`FieldRow[]`) for `DataFormatsPage`. |
 | `DataFormatsSections` | `src/components/formats/DataFormatsSections.tsx` | `OverviewSection`, `CourseJsonSection` (using `ResourceBadge`), `AssessmentJsonSection`, `ProgressBackupSection`, `ExamplesSection` (using `CodeBlock`), and `LlmPromptsSection`. |
 

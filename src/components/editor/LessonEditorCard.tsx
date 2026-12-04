@@ -4,6 +4,7 @@ import { EditorCardHeader } from '@/components/editor/EditorCardHeader';
 import { PrerequisitePicker } from '@/components/editor/PrerequisitePicker';
 import { MaterialsEditor } from '@/components/editor/MaterialsEditor';
 import { SupplementEditorCard } from '@/components/editor/SupplementEditorCard';
+import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { fieldInputClass } from '@/components/ui/formFieldStyles';
 import { useMeasuredHeight } from '@/hooks/useMeasuredHeight';
@@ -303,14 +304,10 @@ export function LessonEditorCard({
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={onAddSupplement}
-                className="dashed-box inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--tag-teal-text)] transition-colors hover:border-[var(--tag-teal-border)] hover:bg-[var(--tag-teal-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2"
-              >
+              <Button variant="dashed" tone="teal" size="xs" onClick={onAddSupplement} className="px-2.5">
                 <Plus className="h-3.5 w-3.5" />
                 Add Child Supplement
-              </button>
+              </Button>
             </div>
           )}
         </div>

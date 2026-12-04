@@ -1,7 +1,7 @@
 import type { DragEvent } from 'react';
 import { AlertCircle, AlertTriangle, FileUp, Sparkles, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { buttonClass } from '@/components/ui/buttonStyles';
+import { FilePickerButton } from '@/components/ui/FilePickerButton';
 import type { RowFeedback } from '@/hooks/useMaterialsEditorState';
 import { formatBytes } from '@/lib/materialValidation';
 import { RESOURCE_BADGE_STYLES } from '@/lib/theme';
@@ -32,7 +32,7 @@ export function MaterialUploadDropzone({
 }: MaterialUploadDropzoneProps) {
   if (res.file) {
     return (
-      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 rounded border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-1 text-xs sm:order-5 sm:w-full sm:basis-full sm:py-1.5">
+      <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center justify-between gap-2 rounded border border-[var(--border-subtle)] bg-[var(--surface-inset)] px-2.5 py-1 text-xs sm:order-5 sm:w-full sm:py-1.5">
         <div className="flex min-w-0 items-center gap-2">
           <FileUp className="h-3.5 w-3.5 shrink-0 text-[var(--border-focus)]" />
           <span className="truncate font-medium text-[var(--text-primary)]">{res.file.name}</span>
@@ -59,37 +59,26 @@ export function MaterialUploadDropzone({
       }}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
-      className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-md transition-colors max-sm:basis-full max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:gap-1.5 max-sm:rounded-md max-sm:border max-sm:border-dashed max-sm:border-[var(--border-strong)] max-sm:bg-[var(--surface-inset)] max-sm:px-3 max-sm:py-2.5 max-sm:text-center sm:order-5 sm:w-full sm:basis-full sm:flex-col sm:justify-center sm:border sm:border-dashed sm:px-3 sm:py-3 sm:text-center ${
+      className={`dashed-box flex min-w-0 flex-1 basis-full flex-col items-center justify-center gap-1.5 rounded-md px-3 py-2.5 text-center transition-colors sm:order-5 sm:w-full sm:py-3 ${
         isDragging
-          ? 'sm:border-[var(--border-focus)] sm:bg-[var(--surface-hover)]'
-          : 'sm:border-[var(--border-strong)] sm:bg-[var(--surface-inset)]'
+          ? 'border-[var(--border-focus)] bg-[var(--surface-hover)]'
+          : 'bg-[var(--surface-inset)]'
       }`}
     >
       <Upload className="hidden h-4 w-4 text-[var(--text-muted)] sm:block" />
       <p className="hidden text-xs text-[var(--text-secondary)] sm:block">
         Drag &amp; drop a file here, or choose from your computer
       </p>
-      <label
-        className={buttonClass({
-          variant: 'secondary',
-          size: 'xs',
-          className:
-            'cursor-pointer gap-1 rounded px-2.5 text-[var(--text-primary)] focus-within:ring-2 focus-within:ring-[var(--border-focus)] focus-within:ring-offset-2',
-        })}
+      <FilePickerButton
+        ariaLabel="Upload material file"
+        onFileSelect={(file) => {
+          if (file) onFileInputChange(file);
+        }}
+        className="gap-1 rounded px-2.5 text-[var(--text-primary)]"
       >
         <Upload className="h-3 w-3 sm:hidden" />
         <span>Choose File</span>
-        <input
-          type="file"
-          aria-label="Upload material file"
-          className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) onFileInputChange(file);
-            e.target.value = '';
-          }}
-        />
-      </label>
+      </FilePickerButton>
       <p className="text-[11px] text-[var(--text-muted)]">
         Expected for <strong className="font-medium text-[var(--text-secondary)]">{kind}</strong>:{' '}
         <code className="font-mono">{expectedHint}</code>

@@ -1,7 +1,7 @@
 import { Upload } from 'lucide-react';
 import { RichMathText } from '@/components/RichMathText';
 import { Button } from '@/components/ui/Button';
-import { buttonClass } from '@/components/ui/buttonStyles';
+import { FilePickerButton } from '@/components/ui/FilePickerButton';
 import { FormField } from '@/components/ui/FormField';
 import { fieldInputClass } from '@/components/ui/formFieldStyles';
 import type { AssessmentData } from '@/types/course';
@@ -53,27 +53,15 @@ export function AssessmentSettingsBar({
             <p className="text-xs font-semibold text-[var(--text-secondary)]">
               Import `.assessment.json` or bare Assessment JSON
             </p>
-            <label
-              className={buttonClass({
-                variant: 'secondary',
-                size: 'xs',
-                className:
-                  'cursor-pointer px-2.5 focus-within:ring-2 focus-within:ring-[var(--border-focus)] focus-within:ring-offset-2',
-              })}
+            <FilePickerButton
+              accept=".json,.assessment.json,application/json"
+              ariaLabel="Import assessment JSON file"
+              onFileSelect={onImportFileChange}
+              className="px-2.5"
             >
               <Upload className="h-3.5 w-3.5" />
               Choose JSON file
-              <input
-                type="file"
-                accept=".json,.assessment.json,application/json"
-                aria-label="Import assessment JSON file"
-                className="sr-only"
-                onChange={(e) => {
-                  onImportFileChange(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-            </label>
+            </FilePickerButton>
           </div>
           <textarea
             rows={4}
@@ -198,7 +186,7 @@ export function AssessmentSettingsBar({
               <RichMathText text={draft.instructions} as="div" />
             </div>
           ) : (
-            <div className="hidden items-center rounded-md border border-dashed border-[var(--border-subtle)] px-3 text-xs text-[var(--text-muted)] lg:flex">
+            <div className="dashed-box hidden items-center rounded-md px-3 text-xs text-[var(--text-muted)] lg:flex">
               Live LaTeX instructions preview appears here when entered.
             </div>
           )}

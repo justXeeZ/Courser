@@ -1,7 +1,7 @@
-import { AlertTriangle, ExternalLink, X } from 'lucide-react';
+import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { ModalShell } from '@/components/ModalShell';
 import { Button } from '@/components/ui/Button';
-import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
+import { DialogHeader } from '@/components/ui/DialogHeader';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -45,32 +45,19 @@ export function ConfirmDialog({
       maxWidthClass="max-w-md"
       panelClassName="p-5"
     >
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-              isExternal
-                ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
-                : 'bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]'
-            }`}
-          >
-            {isExternal ? (
-              <ExternalLink className="h-5 w-5" />
-            ) : (
-              <AlertTriangle className="h-5 w-5" />
-            )}
-          </span>
-          <h2 className="text-base font-bold text-[var(--text-primary)]">{title}</h2>
-        </div>
-        <button
-          type="button"
-          onClick={onCancel}
-          aria-label={isExternal ? 'Close' : 'Cancel'}
-          className={`${TOUCH_TARGET_44_CLASS} rounded-md bg-[var(--surface-2)] p-1 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      <DialogHeader
+        icon={
+          isExternal ? (
+            <ExternalLink className="h-5 w-5" />
+          ) : (
+            <AlertTriangle className="h-5 w-5" />
+          )
+        }
+        tone={isExternal ? 'warning' : 'danger'}
+        title={title}
+        onClose={onCancel}
+        closeLabel={isExternal ? 'Close' : 'Cancel'}
+      />
 
       <p className={`${targetUrl ? 'mb-3' : 'mb-5'} text-sm text-[var(--text-secondary)]`}>
         {description}

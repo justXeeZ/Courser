@@ -5,6 +5,7 @@ import { LessonEditorCard } from '@/components/editor/LessonEditorCard';
 import { MaterialsEditor } from '@/components/editor/MaterialsEditor';
 import { PrerequisitePicker } from '@/components/editor/PrerequisitePicker';
 import { SupplementEditorCard } from '@/components/editor/SupplementEditorCard';
+import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { fieldInputClass } from '@/components/ui/formFieldStyles';
 import { useMeasuredHeight } from '@/hooks/useMeasuredHeight';
@@ -457,23 +458,15 @@ export function ChapterEditorCard({
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-3">
-            <button
-              type="button"
-              onClick={onAddLesson}
-              className="dashed-box inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--tag-peach-text)] transition-colors hover:border-[var(--tag-peach-border)] hover:bg-[var(--tag-peach-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2"
-            >
+            <Button variant="dashed" tone="peach" size="sm" onClick={onAddLesson}>
               <Plus className="h-3.5 w-3.5" />
               Add Sub-Lesson to Chapter {chapterOrder}
-            </button>
+            </Button>
             {onAddChapterSupplement && (
-              <button
-                type="button"
-                onClick={onAddChapterSupplement}
-                className="dashed-box inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--tag-teal-text)] transition-colors hover:border-[var(--tag-teal-border)] hover:bg-[var(--tag-teal-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2"
-              >
+              <Button variant="dashed" tone="teal" size="sm" onClick={onAddChapterSupplement}>
                 <Plus className="h-3.5 w-3.5" />
                 Add Child Supplement to Chapter {chapterOrder}
-              </button>
+              </Button>
             )}
           </div>
         </div>

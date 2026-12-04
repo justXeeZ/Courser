@@ -28,7 +28,7 @@ export function OverviewSection() {
   return (
     <section
       id="overview"
-      className="space-y-4 scroll-mt-20 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 shadow-xs"
+      className="space-y-4 scroll-mt-28 lg:scroll-mt-20 lg:rounded-xl lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--surface-1)] lg:p-6 lg:shadow-xs"
     >
       <h2 className="text-lg font-bold text-[var(--text-primary)]">1. Overview</h2>
       <p className="text-sm text-[var(--text-secondary)]">
@@ -79,7 +79,7 @@ export function CourseJsonSection() {
   return (
     <section
       id="course-json"
-      className="space-y-6 scroll-mt-20 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 shadow-xs"
+      className="space-y-6 scroll-mt-28 lg:scroll-mt-20 lg:rounded-xl lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--surface-1)] lg:p-6 lg:shadow-xs"
     >
       <div className="space-y-2">
         <h2 className="text-lg font-bold text-[var(--text-primary)]">
@@ -203,7 +203,7 @@ export function AssessmentJsonSection() {
   return (
     <section
       id="assessment-json"
-      className="space-y-6 scroll-mt-20 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 shadow-xs"
+      className="space-y-6 scroll-mt-28 lg:scroll-mt-20 lg:rounded-xl lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--surface-1)] lg:p-6 lg:shadow-xs"
     >
       <div className="space-y-2">
         <h2 className="text-lg font-bold text-[var(--text-primary)]">
@@ -264,7 +264,7 @@ export function ProgressBackupSection() {
   return (
     <section
       id="progress-json"
-      className="space-y-5 scroll-mt-20 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 shadow-xs"
+      className="space-y-5 scroll-mt-28 lg:scroll-mt-20 lg:rounded-xl lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--surface-1)] lg:p-6 lg:shadow-xs"
     >
       <h2 className="text-lg font-bold text-[var(--text-primary)]">
         4. Progress Backup JSON Format
@@ -293,7 +293,7 @@ export function ExamplesSection() {
   return (
     <section
       id="examples"
-      className="space-y-6 scroll-mt-20 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 shadow-xs"
+      className="space-y-6 scroll-mt-28 lg:scroll-mt-20 lg:rounded-xl lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--surface-1)] lg:p-6 lg:shadow-xs"
     >
       <div className="space-y-1">
         <h2 className="text-lg font-bold text-[var(--text-primary)]">5. Full Valid Examples</h2>
@@ -364,7 +364,7 @@ export function LlmPromptsSection() {
   return (
     <section
       id="llm-prompt"
-      className="space-y-6 scroll-mt-20 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 shadow-xs"
+      className="space-y-6 scroll-mt-28 lg:scroll-mt-20 lg:rounded-xl lg:border lg:border-[var(--border-subtle)] lg:bg-[var(--surface-1)] lg:p-6 lg:shadow-xs"
     >
       <div className="space-y-1">
         <h2 className="text-lg font-bold text-[var(--text-primary)]">6. Prompts for an LLM</h2>

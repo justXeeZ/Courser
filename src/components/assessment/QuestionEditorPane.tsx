@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { Image as ImageIcon, Trash2 } from 'lucide-react';
+import { Image as ImageIcon, Trash2, Upload } from 'lucide-react';
 import { RichMathText } from '@/components/RichMathText';
 import { QuestionAnswerOptionsEditor } from '@/components/assessment/QuestionAnswerOptionsEditor';
 import { QuestionHeaderImage } from '@/components/assessment/QuestionHeaderImage';
 import { DangerButton } from '@/components/ui/DangerButton';
+import { FilePickerButton } from '@/components/ui/FilePickerButton';
 import { FormField } from '@/components/ui/FormField';
 import { fieldInputClass } from '@/components/ui/formFieldStyles';
 import { formatBytes, isSafeHttpUrl } from '@/lib/materialValidation';
@@ -159,25 +160,26 @@ export function QuestionEditorPane({
 
         <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)]">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">
               Upload Raster Image
-              <input
-                type="file"
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <FilePickerButton
                 accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif"
-                aria-label="Upload question image"
-                onChange={(e) => {
-                  onUploadImage(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-                className="mt-1 block w-full text-xs text-[var(--text-secondary)] file:mr-2 file:rounded-md file:border file:border-[var(--border-strong)] file:bg-[var(--surface-1)] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-[var(--text-primary)] hover:file:bg-[var(--surface-hover)]"
-              />
-            </label>
-            {question.header.imageFile && (
-              <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                Stored: {question.header.imageFile.name} (
-                {formatBytes(question.header.imageFile.sizeBytes)})
-              </p>
-            )}
+                ariaLabel="Upload question image"
+                onFileSelect={(file) => onUploadImage(file)}
+                className="gap-1.5 px-2.5 text-[var(--text-primary)]"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Choose Image
+              </FilePickerButton>
+              {question.header.imageFile && (
+                <span className="truncate text-[11px] text-[var(--text-muted)]">
+                  Stored: {question.header.imageFile.name} (
+                  {formatBytes(question.header.imageFile.sizeBytes)})
+                </span>
+              )}
+            </div>
           </div>
 
           <label

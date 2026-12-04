@@ -1,6 +1,6 @@
 import { AlertCircle, AlertTriangle, Download, Upload, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { buttonClass } from '@/components/ui/buttonStyles';
+import { FilePickerButton } from '@/components/ui/FilePickerButton';
 import { fieldInputClass } from '@/components/ui/formFieldStyles';
 import type { RowFeedback } from '@/hooks/useMaterialsEditorState';
 import type { LessonResource } from '@/types/course';
@@ -67,7 +67,7 @@ export function MaterialInteractivePanel({
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-[var(--border-strong)] bg-[var(--surface-inset)] px-3 py-2.5 text-xs">
+        <div className="dashed-box flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--surface-inset)] px-3 py-2.5 text-xs">
           <span className="text-[var(--text-secondary)]">
             No interactive exam or assignment configured yet.
           </span>
@@ -100,27 +100,15 @@ export function MaterialInteractivePanel({
             <span className="text-xs font-medium text-[var(--text-secondary)]">
               Import <code className="font-mono">.assessment.json</code> or bare Assessment JSON
             </span>
-            <label
-              className={buttonClass({
-                variant: 'secondary',
-                size: 'xs',
-                className:
-                  'cursor-pointer gap-1 rounded text-[11px] focus-within:ring-2 focus-within:ring-[var(--border-focus)] focus-within:ring-offset-2',
-              })}
+            <FilePickerButton
+              accept=".json,.assessment.json,application/json"
+              ariaLabel="Import assessment JSON file"
+              onFileSelect={onImportFileChange}
+              className="gap-1 rounded text-[11px]"
             >
               <Upload className="h-3 w-3" />
               Choose JSON file
-              <input
-                type="file"
-                accept=".json,.assessment.json,application/json"
-                aria-label="Import assessment JSON file"
-                className="sr-only"
-                onChange={(e) => {
-                  onImportFileChange(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
-            </label>
+            </FilePickerButton>
           </div>
 
           <textarea

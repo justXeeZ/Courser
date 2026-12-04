@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Download, FileArchive, X } from 'lucide-react';
+import { AlertCircle, Download, FileArchive } from 'lucide-react';
 import { ModalShell } from '@/components/ModalShell';
 import { Button } from '@/components/ui/Button';
-import { TOUCH_TARGET_44_CLASS } from '@/components/ui/buttonStyles';
+import { DialogHeader } from '@/components/ui/DialogHeader';
 import { downloadBlob } from '@/lib/browserDownload';
 import { buildCoursePackageExport } from '@/lib/courseExchange';
 import { collectReferencedFileIds, getFile } from '@/lib/fileStore';
@@ -87,24 +87,13 @@ export function ExportCourseDialog({ open, course, onClose }: ExportCourseDialog
       maxWidthClass="max-w-md"
       panelClassName="p-5"
     >
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]">
-            <FileArchive className="h-4 w-4" />
-          </span>
-          <h2 className="text-base font-bold text-[var(--text-primary)]">
-            Export Course
-          </h2>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close export dialog"
-          className={`${TOUCH_TARGET_44_CLASS} rounded-md bg-[var(--surface-2)] p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      <DialogHeader
+        icon={<FileArchive className="h-5 w-5" />}
+        tone="accent"
+        title="Export Course"
+        onClose={onClose}
+        closeLabel="Close export dialog"
+      />
 
       <p className="mb-3 text-xs text-[var(--text-secondary)]">
         Download <span className="font-semibold">{course.code}: {course.title}</span> as a

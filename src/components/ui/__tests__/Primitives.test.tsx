@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Button } from '@/components/ui/Button';
 import {
   TOUCH_TARGET_44_CLASS,
@@ -8,6 +8,8 @@ import {
   dangerButtonClass,
 } from '@/components/ui/buttonStyles';
 import { DangerButton } from '@/components/ui/DangerButton';
+import { DialogHeader } from '@/components/ui/DialogHeader';
+import { FilePickerButton } from '@/components/ui/FilePickerButton';
 import { FormField } from '@/components/ui/FormField';
 import { fieldInputClass } from '@/components/ui/formFieldStyles';
 
@@ -50,6 +52,41 @@ describe('UI Primitives', () => {
     );
     expect(buttonClass({ variant: 'solid', touchTarget44: true })).toContain(
       TOUCH_TARGET_44_CLASS
+    );
+
+    rerender(
+      <Button variant="dashed" tone="amber" size="sm">
+        Dashed Amber
+      </Button>
+    );
+    expect(screen.getByRole('button', { name: 'Dashed Amber' })).toHaveClass(
+      'dashed-box',
+      'bg-[var(--surface-2)]',
+      'text-[var(--tag-amber-text)]',
+      'hover:border-[var(--tag-amber-border)]',
+      'hover:bg-[var(--tag-amber-bg)]'
+    );
+
+    rerender(
+      <Button variant="dashed" tone="peach" size="sm">
+        Dashed Peach
+      </Button>
+    );
+    expect(screen.getByRole('button', { name: 'Dashed Peach' })).toHaveClass(
+      'dashed-box',
+      'text-[var(--tag-peach-text)]',
+      'hover:border-[var(--tag-peach-border)]'
+    );
+
+    rerender(
+      <Button variant="dashed" tone="teal" size="xs">
+        Dashed Teal
+      </Button>
+    );
+    expect(screen.getByRole('button', { name: 'Dashed Teal' })).toHaveClass(
+      'dashed-box',
+      'text-[var(--tag-teal-text)]',
+      'hover:border-[var(--tag-teal-border)]'
     );
   });
 
@@ -116,5 +153,61 @@ describe('UI Primitives', () => {
     expect(screen.getByLabelText('Course Title')).toHaveClass(
       'border-[var(--status-danger-border)]'
     );
+  });
+
+  it('DialogHeader renders circular semantic badge, title, optional subtitle, and close button', () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <DialogHeader
+        icon={<span data-testid="hdr-icon" />}
+        tone="accent"
+        title="Export Course"
+        titleId="export-title"
+        subtitle="Download portable file"
+        onClose={onClose}
+        closeLabel="Close export"
+      />
+    );
+
+    const heading = screen.getByRole('heading', { name: 'Export Course' });
+    expect(heading).toHaveAttribute('id', 'export-title');
+    const badge = screen.getByTestId('hdr-icon').parentElement;
+    expect(badge).toHaveClass(
+      'rounded-full',
+      'h-9',
+      'w-9',
+      'bg-[var(--accent-purple-soft-bg)]',
+      'text-[var(--accent-purple)]'
+    );
+    expect(screen.getByText('Download portable file')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close export' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <DialogHeader icon={<span data-testid="hdr-icon" />} tone="danger" title="Delete Course" />
+    );
+    expect(screen.getByTestId('hdr-icon').parentElement).toHaveClass(
+      'rounded-full',
+      'bg-[var(--status-danger-bg)]',
+      'text-[var(--status-danger-text)]'
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('FilePickerButton passes selected file and clears input value so repeat selections fire', () => {
+    const onFileSelect = vi.fn();
+    render(
+      <FilePickerButton accept=".json" ariaLabel="Pick JSON file" onFileSelect={onFileSelect}>
+        Browse File
+      </FilePickerButton>
+    );
+
+    const input = screen.getByLabelText('Pick JSON file') as HTMLInputElement;
+    const file = new File(['{}'], 'sample.json', { type: 'application/json' });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    expect(onFileSelect).toHaveBeenCalledWith(file);
+    expect(input.value).toBe('');
   });
 });

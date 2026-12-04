@@ -1531,11 +1531,18 @@ describe('CourseEditorPage & editor components', () => {
 
     const matTitle = lessonScope.getByLabelText(/Material title/i);
     const matUrl = lessonScope.getByLabelText(/Material URL/i);
-    expect(matTitle.className).toContain('order-2');
+    expect(matTitle.className).toContain('order-3');
+    expect(matTitle.className).toContain('w-full');
+    expect(matTitle.className).toContain('sm:order-2');
     expect(matTitle.className).toContain('focus:border-[var(--border-focus)]');
     expect(matTitle.className).not.toContain('focus:border-blue-500');
     expect(matUrl.className).toContain('focus:border-[var(--border-focus)]');
     expect(matUrl.className).not.toContain('focus:border-blue-500');
+
+    const pinBtn = lessonScope.getByRole('button', { name: /Pin as recommended/i });
+    expect(pinBtn.parentElement?.className).toContain('order-2');
+    expect(pinBtn.parentElement?.className).toContain('ml-auto');
+    expect(pinBtn.parentElement?.className).toContain('sm:order-4');
 
     const sourceRow = lessonScope.getByTestId('material-source-row');
     expect(sourceRow.className).toContain('order-4');
@@ -1546,7 +1553,9 @@ describe('CourseEditorPage & editor components', () => {
 
     // Switch to Upload mode -> Choose File sits inside material-source-row beside Link/Upload
     fireEvent.click(lessonScope.getByRole('button', { name: /^Upload$/i }));
-    expect(within(sourceRow).getByLabelText(/Upload material file/i)).toBeInTheDocument();
+    const uploadInput = within(sourceRow).getByLabelText(/Upload material file/i);
+    expect(uploadInput).toBeInTheDocument();
+    expect(uploadInput.closest('.dashed-box')).not.toBeNull();
 
     // Supplement section ordering & custom field layout
     const stickyBar = screen.getByTestId('editor-sticky-bar');
@@ -1870,9 +1879,9 @@ describe('CourseEditorPage & editor components', () => {
       expect(within(importDialog).getByText(/Loaded:\s*fallback\.course\.json/)).toBeInTheDocument();
     });
     expect(within(importDialog).queryByLabelText(/^Course JSON$/i)).not.toBeInTheDocument();
-    expect(within(importDialog).getByRole('button', { name: /^Clear$/i })).toBeInTheDocument();
+    expect(within(importDialog).getByRole('button', { name: /^Remove file$/i })).toBeInTheDocument();
     expect(within(importDialog).queryByText(/Browse File/i)).not.toBeInTheDocument();
-    fireEvent.click(within(importDialog).getByRole('button', { name: /^Clear$/i }));
+    fireEvent.click(within(importDialog).getByRole('button', { name: /^Remove file$/i }));
     expect(within(importDialog).getByLabelText(/^Course JSON$/i)).toBeInTheDocument();
     fireEvent.click(closeBtn);
 
@@ -2460,7 +2469,7 @@ describe('CourseEditorPage & editor components', () => {
     const fileInput = within(importDialog).getByLabelText('Upload course file');
 
     // 1. A > 50 MB .course.zip is allowed to stage (not blocked by the 50 MB JSON guard),
-    // hides the textarea, shows Loaded: <name> (<size>) with purple icon, and replaces Browse File with Clear
+    // hides the textarea, shows Loaded: <name> (<size>) with purple icon, and replaces Browse File with Remove file
     const largeZipFile = new File(['PK'], 'big-video-course.course.zip', {
       type: 'application/zip',
     });
@@ -2473,13 +2482,13 @@ describe('CourseEditorPage & editor components', () => {
     expect(within(importDialog).getByText(/\(50 MB\)/)).toBeInTheDocument();
     expect(within(importDialog).queryByLabelText(/^Course JSON$/i)).not.toBeInTheDocument();
     expect(within(importDialog).queryByText(/Browse File/i)).not.toBeInTheDocument();
-    expect(within(importDialog).getByRole('button', { name: /^Clear$/i })).toBeInTheDocument();
+    expect(within(importDialog).getByRole('button', { name: /^Remove file$/i })).toBeInTheDocument();
     expect(importDialog.querySelector('.text-\\[var\\(--accent-purple\\)\\]')).not.toBeNull();
     expect(importSubmitBtn).toBeEnabled();
     expect(within(importDialog).queryByRole('alert')).not.toBeInTheDocument();
 
-    // 2. Clicking Clear restores Browse File and the Course JSON textarea, and disables Import Course
-    fireEvent.click(within(importDialog).getByRole('button', { name: /^Clear$/i }));
+    // 2. Clicking Remove file restores Browse File and the Course JSON textarea, and disables Import Course
+    fireEvent.click(within(importDialog).getByRole('button', { name: /^Remove file$/i }));
     expect(within(importDialog).getByLabelText(/^Course JSON$/i)).toBeInTheDocument();
     expect(within(importDialog).getByText(/Browse File/i)).toBeInTheDocument();
     expect(within(importDialog).queryByText(/Loaded:\s*big-video-course\.course\.zip/)).not.toBeInTheDocument();
@@ -2772,6 +2781,9 @@ describe('CourseEditorPage & editor components', () => {
     expect(keepBtn.parentElement).toHaveClass('gap-1.5', 'sm:gap-2');
     expect(keepBtn).toBeInTheDocument();
     expect(discardBtn).toBeInTheDocument();
-    expect(saveBtn).toHaveTextContent('Save');
+    expect(saveBtn).toHaveTextContent('Save & Leave');
+    expect(saveBtn.querySelector('svg')?.getAttribute('class')).toContain('hidden');
+    expect(saveBtn.querySelector('svg')?.getAttribute('class')).toContain('sm:inline-block');
+    expect(within(dialog).getByText(/&\s*Leave/)).toHaveClass('hidden', 'sm:inline');
   });
 });

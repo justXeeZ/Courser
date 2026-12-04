@@ -1,7 +1,41 @@
+import { Fragment, type ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import type { FieldRow } from '@/data/dataFormatsContent';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
+
+const PLACEHOLDER_TOKEN_RE = /"([^"]*<[^>]+>[^"]*)"/g;
+
+function renderSchemaDetails(details: string): ReactNode {
+  const parts: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  PLACEHOLDER_TOKEN_RE.lastIndex = 0;
+  while ((match = PLACEHOLDER_TOKEN_RE.exec(details)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(
+        <Fragment key={`t-${lastIndex}`}>{details.slice(lastIndex, match.index)}</Fragment>
+      );
+    }
+    const token = match[1];
+    parts.push(
+      <code
+        key={`c-${match.index}`}
+        className="rounded bg-[var(--surface-inset)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--syntax-string)]"
+      >
+        {token}
+      </code>
+    );
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (lastIndex === 0) return details;
+  if (lastIndex < details.length) {
+    parts.push(<Fragment key={`t-${lastIndex}`}>{details.slice(lastIndex)}</Fragment>);
+  }
+  return parts;
+}
 
 interface CopyJsonButtonProps {
   text: string;
@@ -54,7 +88,9 @@ export function SchemaTable({ title, rows }: SchemaTableProps) {
               <th className="px-3 py-2 font-semibold">Field</th>
               <th className="px-3 py-2 font-semibold">Type</th>
               <th className="px-3 py-2 font-semibold">Required</th>
-              <th className="px-3 py-2 font-semibold">Rules &amp; Notes</th>
+              <th className="min-w-[260px] px-3 py-2 font-semibold sm:min-w-[340px]">
+                Rules &amp; Notes
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-subtle)] bg-[var(--surface-1)]">
@@ -69,7 +105,9 @@ export function SchemaTable({ title, rows }: SchemaTableProps) {
                 <td className="whitespace-nowrap px-3 py-2 text-[var(--text-secondary)]">
                   {row.required}
                 </td>
-                <td className="px-3 py-2 text-[var(--text-secondary)]">{row.details}</td>
+                <td className="min-w-[260px] px-3 py-2 leading-relaxed text-[var(--text-secondary)] sm:min-w-[340px]">
+                  {renderSchemaDetails(row.details)}
+                </td>
               </tr>
             ))}
           </tbody>

@@ -2,6 +2,7 @@ import { AlertTriangle, Save } from 'lucide-react';
 import { ModalShell } from '@/components/ModalShell';
 import { Button } from '@/components/ui/Button';
 import { DangerButton } from '@/components/ui/DangerButton';
+import { DialogHeader } from '@/components/ui/DialogHeader';
 
 interface UnsavedChangesDialogProps {
   open: boolean;
@@ -27,14 +28,11 @@ export function UnsavedChangesDialog({
       backdropClassName="backdrop-blur-xs"
       panelClassName="p-4 shadow-xl sm:p-6"
     >
-      <div className="mb-3 flex items-center gap-2.5">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]">
-          <AlertTriangle className="h-5 w-5" />
-        </div>
-        <h2 className="text-lg font-bold text-[var(--text-primary)]">
-          Unsaved changes
-        </h2>
-      </div>
+      <DialogHeader
+        icon={<AlertTriangle className="h-5 w-5" />}
+        tone="warning"
+        title="Unsaved changes"
+      />
 
       <p className="mb-6 text-sm text-[var(--text-secondary)]">
         You have unsaved edits to{' '}
@@ -57,8 +55,10 @@ export function UnsavedChangesDialog({
           aria-label="Save and leave"
           onClick={onSaveAndLeave}
         >
-          <Save className="h-3.5 w-3.5 shrink-0" />
-          Save
+          <Save className="hidden h-3.5 w-3.5 shrink-0 sm:inline-block" />
+          <span>
+            Save<span className="hidden sm:inline"> &amp; Leave</span>
+          </span>
         </Button>
       </div>
     </ModalShell>

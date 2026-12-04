@@ -36,6 +36,14 @@ describe('DataFormatsPage', () => {
     const desktopToc = screen.getByRole('navigation', { name: 'Table of contents' });
     expect(desktopToc.className).toContain('sticky');
     expect(desktopToc.className).toContain('top-20');
+    expect(desktopToc.parentElement?.parentElement?.className).not.toContain('lg:items-start');
+
+    const breadcrumbBar = screen.getByRole('navigation', { name: 'Page location' });
+    expect(breadcrumbBar.className).toContain('sticky');
+    expect(breadcrumbBar.className).toContain('top-16');
+    expect(breadcrumbBar.className).toContain('z-30');
+    expect(breadcrumbBar.className).toContain('lg:hidden');
+    expect(within(breadcrumbBar).getByText('1. Overview')).toBeInTheDocument();
 
     // Surfaces use CSS variables
     expect(desktopToc.className).toContain('bg-[var(--surface-1)]');
@@ -172,5 +180,43 @@ describe('DataFormatsPage', () => {
 
     expect(execMock).toHaveBeenCalledWith('copy');
     expect(screen.getByRole('button', { name: 'Copy Exam JSON' })).toHaveTextContent('Copied!');
+  });
+
+  it('styles angle-bracket ID placeholders with --syntax-string code chips and supports smooth TOC navigation + breadcrumb sync', () => {
+    render(
+      <MemoryRouter>
+        <DataFormatsPage />
+      </MemoryRouter>
+    );
+
+    const placeholderCode = screen.getByText('<prefix>-s<order>-<slug>');
+    expect(placeholderCode.tagName).toBe('CODE');
+    expect(placeholderCode).toHaveClass(
+      'bg-[var(--surface-inset)]',
+      'font-mono',
+      'text-[var(--syntax-string)]'
+    );
+
+    const courseSection = document.getElementById('course-json') as HTMLElement;
+    const scrollIntoViewMock = vi.fn();
+    courseSection.scrollIntoView = scrollIntoViewMock;
+
+    const desktopToc = screen.getByRole('navigation', { name: 'Table of contents' });
+    const courseLink = within(desktopToc).getByRole('link', { name: '2. Course JSON Format' });
+    fireEvent.click(courseLink);
+
+    expect(scrollIntoViewMock).toHaveBeenCalledTimes(1);
+    expect(courseLink).toHaveAttribute('aria-current', 'location');
+    expect(courseLink).toHaveClass('text-[var(--text-primary)]', 'rounded-md');
+
+    const slidingIndicator = within(desktopToc).getByTestId('toc-active-indicator');
+    expect(slidingIndicator).toHaveClass(
+      'rounded-md',
+      'bg-[var(--surface-hover)]',
+      'transition-[transform,height]'
+    );
+
+    const breadcrumbBar = screen.getByRole('navigation', { name: 'Page location' });
+    expect(within(breadcrumbBar).getByText('2. Course JSON Format')).toBeInTheDocument();
   });
 });
