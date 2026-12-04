@@ -1,10 +1,9 @@
-import { Fragment, useMemo, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { Fragment, useMemo, type Dispatch, type SetStateAction } from 'react';
 import {
   Check,
   Copy,
   Download,
   File as FileIcon,
-  Music,
   WrapText,
   ZoomIn,
   ZoomOut,
@@ -16,85 +15,11 @@ import {
   detectCodeLanguage,
   tokenizeCodeLines,
 } from '@/lib/syntaxHighlight';
-import { MAX_TEXT_PREVIEW_LINES, SPEED_OPTIONS } from '@/lib/viewerFileClassifier';
+import { MAX_TEXT_PREVIEW_LINES } from '@/lib/viewerFileClassifier';
 
 export interface ImageZoomState {
   mode: 'fit' | 'scale';
   zoom: number;
-}
-
-interface VideoPlayerViewProps {
-  srcUrl: string;
-  videoRef: RefObject<HTMLVideoElement | null>;
-  playbackRate: number;
-  onPlaybackRateChange: (rate: number) => void;
-}
-
-export function VideoPlayerView({
-  srcUrl,
-  videoRef,
-  playbackRate,
-  onPlaybackRateChange,
-}: VideoPlayerViewProps) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-3">
-      <video
-        ref={videoRef}
-        src={srcUrl}
-        controls
-        playsInline
-        onLoadedMetadata={() => {
-          if (videoRef.current) {
-            videoRef.current.playbackRate = playbackRate;
-          }
-        }}
-        className="max-h-[68vh] w-full rounded-lg bg-black"
-      />
-      <div className="flex flex-wrap items-center justify-between gap-2 self-stretch rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-2)] px-3 py-2 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-medium text-[var(--text-secondary)]">Speed:</span>
-          {SPEED_OPTIONS.map((rate) => (
-            <Button
-              key={rate}
-              variant={playbackRate === rate ? 'solid' : 'secondary'}
-              size="xs"
-              touchTarget44
-              aria-pressed={playbackRate === rate}
-              onClick={() => onPlaybackRateChange(rate)}
-              className="!py-0.5 font-mono"
-            >
-              {rate}x
-            </Button>
-          ))}
-        </div>
-        <span className="text-[11px] text-[var(--text-muted)]">
-          Shortcuts: Space play/pause · ←/→ seek 5s · F fullscreen
-        </span>
-      </div>
-    </div>
-  );
-}
-
-interface AudioPlayerViewProps {
-  srcUrl: string;
-  label: string;
-}
-
-export function AudioPlayerView({ srcUrl, label }: AudioPlayerViewProps) {
-  return (
-    <div className="flex min-h-[360px] flex-1 flex-col items-center justify-center p-6">
-      <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)] p-6">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent-purple-soft-bg)] text-[var(--accent-purple-text)]">
-          <Music className="h-7 w-7" />
-        </div>
-        <div className="text-center">
-          <p className="text-sm font-semibold text-[var(--text-primary)]">{label}</p>
-          <p className="mt-0.5 text-xs text-[var(--text-muted)]">Audio Material</p>
-        </div>
-        <audio controls src={srcUrl} className="w-full" />
-      </div>
-    </div>
-  );
 }
 
 interface ImageViewerViewProps {

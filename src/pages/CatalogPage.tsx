@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Download, Plus, RotateCcw } from 'lucide-react';
+import { ArrowRight, Download, Plus, RotateCcw } from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import { getCoursesByDepartment } from '@/data/courses';
 import { useCourses } from '@/store/useCourseStore';
@@ -155,16 +155,17 @@ export function CatalogPage() {
             <button
               type="button"
               onClick={() => setBackupModalOpen(true)}
-              className="link-dotted inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent-purple)]"
+              className="link-dotted inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)] transition-[color] hover:text-[var(--accent-purple)]"
             >
               <Download className="h-3.5 w-3.5" />
               Backup &amp; Restore Progress
             </button>
             <Link
               to="/docs/data-formats"
-              className="link-dotted font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent-purple)]"
+              className="link-dotted inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)] transition-[color] hover:text-[var(--accent-purple)]"
             >
-              Data formats →
+              Data formats
+              <ArrowRight className="h-4 w-4 shrink-0" />
             </Link>
           </div>
         </div>

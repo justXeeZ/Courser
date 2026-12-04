@@ -9,6 +9,25 @@ Version headings use `[MAJOR.MINOR.PATCH]` (with an optional `.a-z` suffix) clas
 - **`PATCH`**: Localized bug fixes, small UI polish, or targeted hardening without new features or breaking changes.
 - **`.a-z` suffix**: Follow-up documentation, audit, or metadata entries under the same release without changing app behavior.
 
+## [2.2.0]
+
+### Added
+- **Unified Media Control Bar & Audio Visualizer (`src/components/viewer/player/`, `MaterialViewerModal`, `UnsupportedFileCard`)**: Added a unified custom video/audio control bar (`MediaControlBar`, `MediaSeekBar`, `PlaybackSpeedMenu`, `useMediaPlayback`, `formatMediaTime`) with play/pause, seek slider, mute/volume controls, speed menu (`role="menu"` / `role="menuitemradio"`), and a keyboard shortcuts popover; added a 32-bar Web Audio frequency `AudioVisualizer` (`useAudioAnalyser`) with `prefers-reduced-motion` and theme reactivity; added the `M` mute/unmute keyboard shortcut for both video and audio; extracted `UnsupportedFileCard` for unsupported files and media playback errors.
+
+### Changed
+- **Audio-Only Container Fallback (`VideoPlayerView`)**: Audio-only `.mp4`/`.mov` files (`videoWidth === 0` on `loadedmetadata`) now switch automatically into `AudioPlayerView`.
+- **Unified Link Arrows (`CatalogPage`, `DataFormatsPage`)**: Standardized `Data formats` (`ArrowRight`) and `Back to Catalog` (`ArrowLeft`) links onto `lucide-react` icons matching `CourseHeader`'s `All Courses` link.
+- **Light-Mode `Course` Badge (`RESOURCE_BADGE_STYLES`)**: Updated light-mode `Course` material badge styling to `bg-orange-500 text-slate-950` so it reads clearly as orange alongside `Playlist` red (dark mode unchanged).
+- **Mobile Course Toolbar Spacing (`CourseHeader`)**: Widened the mobile extra-actions tray gap to `gap-1` and smoothly collapses the Bookmark wrapper (`inert` + `aria-hidden`) when the mobile tray expands so `All Courses` stays visible on narrow screens.
+- **Conditional Export Uploads Checkbox (`ExportCourseDialog`)**: Hidden the *"Include uploaded files"* checkbox whenever a course has zero uploaded files (and while file sizes are calculating).
+- **Unsaved Changes Modal Buttons (`UnsavedChangesDialog`)**: Removed custom compact button overrides so `Keep Editing`, `Discard Edits`, and `Save` (`aria-label="Save and leave"`) use standard `Button` / `DangerButton` `size="md"` sizing matching `ConfirmDialog`.
+- **Exam Overview Copy (`AssessmentOverviewPhase`)**: Clarified that hints and per-question answer checking are not available in exam mode and that answers are graded after submission with correct answers and explanations shown in results.
+- **Material Upload Layout (`MaterialUploadPanel`, `MaterialRow`)**: Moved the `"Expected for <kind>"` format tip inside `MaterialUploadDropzone` when no file is attached (keeping it in `MaterialUploadPanel` once a file is attached) and styled the mobile empty upload area as a full-width dashed dropzone card.
+
+### Fixed
+- **Audio Playback MIME Types (`viewerFileClassifier.ts`, `MaterialViewerModal`)**: Prioritized canonical extension MIME types for common audio and video formats (`.m4a` → `audio/mp4`, `.flac` → `audio/flac`, `.ogg`/`.oga`/`.opus` → `audio/ogg`, `.aac` → `audio/aac`, `.weba` → `audio/webm`, `.ogv` → `video/ogg`) when creating media object URLs, and added a friendly playback-error fallback card (`UnsupportedFileCard` / external `"Open in new tab"` card) when a browser cannot decode a media file.
+- **Data Formats Footer Link Hover Flicker (`CatalogPage`)**: Narrowed `transition-colors` to `transition-[color]` and replaced the fallback-font `→` character with a `lucide-react` `ArrowRight` icon so the dotted underline no longer flickers on hover.
+
 ## [2.1.0]
 
 ### Added

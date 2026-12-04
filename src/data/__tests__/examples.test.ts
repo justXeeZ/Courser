@@ -142,7 +142,7 @@ describe('DataFormatsPage', () => {
 
     render(createElement(MemoryRouter, null, createElement(DataFormatsPage)));
 
-    const backLink = screen.getByRole('link', { name: /← Back to Catalog/i });
+    const backLink = screen.getByRole('link', { name: /Back to Catalog/i });
     expect(backLink).toHaveAttribute('href', '/');
 
     // Structured TOCs (desktop sidebar + mobile "On this page") and no old pill bar

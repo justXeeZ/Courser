@@ -45,29 +45,20 @@ export function UnsavedChangesDialog({
       </p>
 
       <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={onKeepEditing}
-          className="h-9 whitespace-nowrap text-xs max-sm:px-2 max-sm:text-[11px] sm:text-sm"
-        >
+        <Button variant="secondary" size="md" onClick={onKeepEditing}>
           Keep Editing
         </Button>
-        <DangerButton
-          size="md"
-          onClick={onDiscardEdits}
-          className="h-9 whitespace-nowrap rounded-md text-xs max-sm:px-2 max-sm:text-[11px] sm:text-sm"
-        >
+        <DangerButton size="md" onClick={onDiscardEdits}>
           Discard Edits
         </DangerButton>
         <Button
           variant="primary"
           size="md"
+          aria-label="Save and leave"
           onClick={onSaveAndLeave}
-          className="h-9 whitespace-nowrap text-xs font-semibold max-sm:gap-1 max-sm:px-2 max-sm:text-[11px] sm:text-sm"
         >
-          <Save className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-          Save &amp; Leave
+          <Save className="h-3.5 w-3.5 shrink-0" />
+          Save
         </Button>
       </div>
     </ModalShell>

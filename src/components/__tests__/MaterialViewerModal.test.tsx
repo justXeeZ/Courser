@@ -163,10 +163,12 @@ describe('MaterialViewerModal', () => {
     Object.defineProperty(video, 'duration', { configurable: true, value: 100 });
     Object.defineProperty(video, 'paused', { configurable: true, value: true });
 
-    // Speed buttons
-    const speed15 = screen.getByRole('button', { name: '1.5x' });
+    // Speed menu
+    const speedTrigger = screen.getByRole('button', { name: /Playback speed/i });
+    fireEvent.click(speedTrigger);
+    const speed15 = screen.getByRole('menuitemradio', { name: '1.5x' });
     fireEvent.click(speed15);
-    expect(speed15).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Playback speed 1\.5x/i })).toBeInTheDocument();
     expect(video.playbackRate).toBe(1.5);
 
     // Space plays when target is not a button
@@ -174,7 +176,7 @@ describe('MaterialViewerModal', () => {
     expect(playSpy).toHaveBeenCalledTimes(1);
 
     // Space is ignored when focused on a button
-    fireEvent.keyDown(speed15, { key: ' ' });
+    fireEvent.keyDown(screen.getByRole('button', { name: /Playback speed/i }), { key: ' ' });
     expect(playSpy).toHaveBeenCalledTimes(1);
     expect(pauseSpy).not.toHaveBeenCalled();
 
@@ -184,9 +186,14 @@ describe('MaterialViewerModal', () => {
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(video.currentTime).toBe(0);
 
+    // M toggles mute
+    expect(video.muted).toBe(false);
+    fireEvent.keyDown(window, { key: 'm' });
+    expect(video.muted).toBe(true);
+
     // F toggles fullscreen CSS fallback
     fireEvent.keyDown(window, { key: 'f' });
-    expect(screen.getByRole('button', { name: 'Exit fullscreen' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Exit fullscreen' }).length).toBeGreaterThan(0);
   });
 
   it('renders uploaded audio and zoomable images', async () => {
@@ -216,6 +223,19 @@ describe('MaterialViewerModal', () => {
     await waitFor(() => {
       expect(document.querySelector('audio')).toHaveAttribute('src', 'blob:viewer-1');
     });
+    const audio = document.querySelector('audio') as HTMLAudioElement;
+    const audioPlaySpy = vi.spyOn(audio, 'play').mockResolvedValue(undefined);
+    Object.defineProperty(audio, 'duration', { configurable: true, value: 60 });
+    Object.defineProperty(audio, 'paused', { configurable: true, value: true });
+
+    fireEvent.keyDown(window, { key: ' ' });
+    expect(audioPlaySpy).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(audio.currentTime).toBe(5);
+    fireEvent.keyDown(window, { key: 'm' });
+    expect(audio.muted).toBe(true);
+    fireEvent.keyDown(window, { key: 'f' });
+    expect(screen.queryByRole('button', { name: 'Exit fullscreen' })).not.toBeInTheDocument();
 
     const imgBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1]);
     await fileStore.putFile(

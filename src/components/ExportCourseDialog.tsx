@@ -111,29 +111,27 @@ export function ExportCourseDialog({ open, course, onClose }: ExportCourseDialog
         portable file that can be shared or re-imported from the New Course page.
       </p>
 
-      <label
-        htmlFor="export-include-files"
-        className="mb-4 flex cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs"
-      >
-        <span className="inline-flex items-center gap-2 font-medium text-[var(--text-primary)]">
-          <input
-            id="export-include-files"
-            type="checkbox"
-            aria-label="Include uploaded files"
-            checked={includeFiles}
-            onChange={(e) => setIncludeFiles(e.target.checked)}
-            className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-purple)]"
-          />
-          <span>Include uploaded files</span>
-        </span>
-        <span className="text-[var(--text-muted)]">
-          {fileSummary === null
-            ? 'Calculating size...'
-            : fileSummary.count === 0
-              ? '0 uploaded files'
-              : `${fileSummary.count} uploaded file${fileSummary.count === 1 ? '' : 's'} (${formatBytes(fileSummary.totalBytes)})`}
-        </span>
-      </label>
+      {fileSummary !== null && fileSummary.count > 0 && (
+        <label
+          htmlFor="export-include-files"
+          className="mb-4 flex cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs"
+        >
+          <span className="inline-flex items-center gap-2 font-medium text-[var(--text-primary)]">
+            <input
+              id="export-include-files"
+              type="checkbox"
+              aria-label="Include uploaded files"
+              checked={includeFiles}
+              onChange={(e) => setIncludeFiles(e.target.checked)}
+              className="h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--accent-purple)]"
+            />
+            <span>Include uploaded files</span>
+          </span>
+          <span className="text-[var(--text-muted)]">
+            {`${fileSummary.count} uploaded file${fileSummary.count === 1 ? '' : 's'} (${formatBytes(fileSummary.totalBytes)})`}
+          </span>
+        </label>
+      )}
 
       <p className="mb-4 text-xs text-[var(--text-secondary)]">
         <code className="rounded bg-[var(--surface-inset)] px-1.5 py-0.5 font-mono text-[var(--text-primary)]">

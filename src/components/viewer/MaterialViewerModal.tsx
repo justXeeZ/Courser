@@ -33,7 +33,7 @@ export function MaterialViewerModal({
 }: MaterialViewerModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const mediaRef = useRef<HTMLMediaElement | null>(null);
   const { copied, copy: copyText, reset: resetCopied } = useCopyToClipboard(2000);
 
   const [fileState, setFileState] = useState<FileLoadState>({ status: 'idle' });
@@ -118,9 +118,11 @@ export function MaterialViewerModal({
             ? new Blob([record.blob], { type: 'application/pdf' })
             : classified.category === 'text'
               ? new Blob([record.blob], { type: 'text/plain;charset=utf-8' })
-              : !record.blob.type || record.blob.type === 'application/octet-stream'
+              : classified.category === 'video' || classified.category === 'audio'
                 ? new Blob([record.blob], { type: classified.effectiveMime })
-                : record.blob;
+                : !record.blob.type || record.blob.type === 'application/octet-stream'
+                  ? new Blob([record.blob], { type: classified.effectiveMime })
+                  : record.blob;
 
         createdObjectUrl = URL.createObjectURL(blobForUrl);
         if (cancelled) {
@@ -185,16 +187,21 @@ export function MaterialViewerModal({
     setIsFullscreen((prev) => !prev);
   }, []);
 
-  // Sync video playback rate
+  // Sync media playback rate
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = playbackRate;
+    if (mediaRef.current) {
+      mediaRef.current.playbackRate = playbackRate;
     }
   }, [playbackRate]);
 
   const isVideoActive =
     (fileState.status === 'ready' && fileState.category === 'video') ||
     resolvedUrl?.kind === 'direct-video';
+
+  const isMediaActive =
+    isVideoActive ||
+    (fileState.status === 'ready' && fileState.category === 'audio') ||
+    resolvedUrl?.kind === 'direct-audio';
 
   const handleEscape = useCallback(() => {
     if (isFullscreen || document.fullscreenElement) {
@@ -207,12 +214,12 @@ export function MaterialViewerModal({
     onClose();
   }, [isFullscreen, onClose]);
 
-  // Keyboard shortcuts: video shortcuts
+  // Keyboard shortcuts: media shortcuts
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isVideoActive || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!isMediaActive || e.ctrlKey || e.metaKey || e.altKey) return;
       if (isTypingTarget(e.target)) return;
       const target = e.target as Element | null;
       if (
@@ -224,27 +231,32 @@ export function MaterialViewerModal({
         return;
       }
 
-      const video = videoRef.current;
+      const media = mediaRef.current;
       if (e.key === ' ') {
-        if (!video) return;
+        if (!media) return;
         e.preventDefault();
-        if (video.paused) {
-          Promise.resolve(video.play()).catch(() => {});
+        if (media.paused) {
+          Promise.resolve(media.play()).catch(() => {});
         } else {
-          video.pause();
+          media.pause();
         }
       } else if (e.key === 'ArrowLeft') {
-        if (!video) return;
+        if (!media) return;
         e.preventDefault();
-        video.currentTime = Math.max(0, video.currentTime - 5);
+        media.currentTime = Math.max(0, media.currentTime - 5);
       } else if (e.key === 'ArrowRight') {
-        if (!video) return;
+        if (!media) return;
         e.preventDefault();
-        const nextTime = video.currentTime + 5;
-        video.currentTime = Number.isFinite(video.duration)
-          ? Math.min(video.duration, nextTime)
+        const nextTime = media.currentTime + 5;
+        media.currentTime = Number.isFinite(media.duration)
+          ? Math.min(media.duration, nextTime)
           : nextTime;
-      } else if (e.key === 'f' || e.key === 'F') {
+      } else if (e.key === 'm' || e.key === 'M') {
+        if (!media) return;
+        e.preventDefault();
+        media.muted = !media.muted;
+        media.dispatchEvent(new Event('volumechange'));
+      } else if ((e.key === 'f' || e.key === 'F') && isVideoActive) {
         e.preventDefault();
         toggleFullscreen();
       }
@@ -252,7 +264,7 @@ export function MaterialViewerModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isVideoActive, toggleFullscreen]);
+  }, [isOpen, isMediaActive, isVideoActive, toggleFullscreen]);
 
   if (!isOpen || !resource) return null;
 
@@ -382,9 +394,11 @@ export function MaterialViewerModal({
           <StoredFileView
             title={resource.title}
             fileState={fileState}
-            videoRef={videoRef}
+            mediaRef={mediaRef}
             playbackRate={playbackRate}
             onPlaybackRateChange={setPlaybackRate}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={toggleFullscreen}
             imageZoom={imageZoom}
             onImageZoomChange={setImageZoom}
             wordWrap={wordWrap}
@@ -400,9 +414,11 @@ export function MaterialViewerModal({
             resolvedUrl={resolvedUrl}
             iframeLoaded={iframeLoaded}
             onIframeLoad={() => setIframeLoaded(true)}
-            videoRef={videoRef}
+            mediaRef={mediaRef}
             playbackRate={playbackRate}
             onPlaybackRateChange={setPlaybackRate}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={toggleFullscreen}
             imageZoom={imageZoom}
             onImageZoomChange={setImageZoom}
           />

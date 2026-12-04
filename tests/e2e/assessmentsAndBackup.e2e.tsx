@@ -483,7 +483,7 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
     // Export WITH uploaded files (.course.zip)
     fireEvent.click(exportBtn);
     const exportDialog1 = await screen.findByRole('dialog', { name: 'Export Course' });
-    const includeCheckbox1 = within(exportDialog1).getByLabelText('Include uploaded files');
+    const includeCheckbox1 = await within(exportDialog1).findByLabelText('Include uploaded files');
     expect(includeCheckbox1).toBeChecked();
     expect(await within(exportDialog1).findByText(/1 uploaded file \(/)).toBeInTheDocument();
     expect(
@@ -517,7 +517,7 @@ describe('Area A5: Assessments, LaTeX, Backup & Import/Export (E2E)', () => {
     // Export WITHOUT uploaded files (.course.json)
     fireEvent.click(screen.getByRole('button', { name: 'Export Course' }));
     const exportDialog2 = await screen.findByRole('dialog', { name: 'Export Course' });
-    fireEvent.click(within(exportDialog2).getByLabelText('Include uploaded files'));
+    fireEvent.click(await within(exportDialog2).findByLabelText('Include uploaded files'));
     expect(within(exportDialog2).getByLabelText('Include uploaded files')).not.toBeChecked();
     expect(
       within(exportDialog2).getByText('demo201-feature-showcase.course.json')

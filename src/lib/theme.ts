@@ -55,7 +55,7 @@ export const RESOURCE_BADGE_STYLES = {
   },
   course: {
     label: 'Course',
-    className: 'bg-orange-700 text-white dark:bg-orange-500 dark:text-slate-950',
+    className: 'bg-orange-500 text-slate-950 dark:bg-orange-500 dark:text-slate-950',
   },
   official: {
     label: 'Official',

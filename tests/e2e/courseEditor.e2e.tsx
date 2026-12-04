@@ -667,7 +667,7 @@ describe('Area A4: Course Editor, Multi-Tab Leases, Delete Integrity & Tree Layo
     let guardDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
     expect(within(guardDialog).getByRole('button', { name: /Keep Editing/i })).toBeInTheDocument();
     expect(within(guardDialog).getByRole('button', { name: /Discard Edits/i })).toBeInTheDocument();
-    expect(within(guardDialog).getByRole('button', { name: /Save & Leave/i })).toBeInTheDocument();
+    expect(within(guardDialog).getByRole('button', { name: /Save and leave/i })).toBeInTheDocument();
     fireEvent.click(within(guardDialog).getByRole('button', { name: /Keep Editing/i }));
     expect(screen.queryByRole('dialog', { name: /Unsaved changes/i })).not.toBeInTheDocument();
 
@@ -692,7 +692,7 @@ describe('Area A4: Course Editor, Multi-Tab Leases, Delete Integrity & Tree Layo
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     guardDialog = await screen.findByRole('dialog', { name: /Unsaved changes/i });
-    fireEvent.click(within(guardDialog).getByRole('button', { name: /Save & Leave/i }));
+    fireEvent.click(within(guardDialog).getByRole('button', { name: /Save and leave/i }));
 
     expect(screen.queryByRole('dialog', { name: /Unsaved changes/i })).not.toBeInTheDocument();
     const stickyBar = screen.getByTestId('editor-sticky-bar');
@@ -706,7 +706,7 @@ describe('Area A4: Course Editor, Multi-Tab Leases, Delete Integrity & Tree Layo
     });
     fireEvent.click(screen.getByRole('link', { name: /^Courses$/i }));
     guardDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
-    fireEvent.click(within(guardDialog).getByRole('button', { name: /Save & Leave/i }));
+    fireEvent.click(within(guardDialog).getByRole('button', { name: /Save and leave/i }));
 
     expect(await screen.findByRole('heading', { name: 'Courser' })).toBeInTheDocument();
     expect(screen.getByText('Saved Via Guard')).toBeInTheDocument();

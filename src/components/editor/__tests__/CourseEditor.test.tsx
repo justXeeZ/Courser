@@ -155,6 +155,7 @@ describe('CourseEditorPage & editor components', () => {
       expect(lessonScope.getByText('lecture-01.pptx')).toBeInTheDocument();
     });
     expect(lessonScope.getByText(/Auto-suggested kind: Slides/i)).toBeInTheDocument();
+    expect(lessonScope.getAllByText(/Expected for/i)).toHaveLength(1);
 
     const storedIdsAfterPptx = await listFileIds();
     expect(storedIdsAfterPptx).toHaveLength(1);
@@ -1526,7 +1527,7 @@ describe('CourseEditorPage & editor components', () => {
     expect(kindWrapper.className).toContain('bg-red-600');
 
     fireEvent.change(kindSelect, { target: { value: 'course' } });
-    expect(kindWrapper.className).toContain('bg-orange-700');
+    expect(kindWrapper.className).toContain('bg-orange-500');
 
     const matTitle = lessonScope.getByLabelText(/Material title/i);
     const matUrl = lessonScope.getByLabelText(/Material URL/i);
@@ -2293,7 +2294,7 @@ describe('CourseEditorPage & editor components', () => {
 
     fireEvent(window, new PopStateEvent('popstate'));
     const validDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
-    fireEvent.click(within(validDialog).getByRole('button', { name: /Save & Leave/i }));
+    fireEvent.click(within(validDialog).getByRole('button', { name: /Save and leave/i }));
     // Simulate navigate(-1) browser popstate firing right after Save & Leave
     fireEvent(window, new PopStateEvent('popstate'));
 
@@ -2312,7 +2313,7 @@ describe('CourseEditorPage & editor components', () => {
 
     fireEvent(window, new PopStateEvent('popstate'));
     const invalidDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
-    fireEvent.click(within(invalidDialog).getByRole('button', { name: /Save & Leave/i }));
+    fireEvent.click(within(invalidDialog).getByRole('button', { name: /Save and leave/i }));
 
     expect(screen.queryByTestId('catalog-destination')).not.toBeInTheDocument();
     expect(within(screen.getByTestId('editor-sticky-bar')).getByRole('alert')).toBeInTheDocument();
@@ -2624,7 +2625,7 @@ describe('CourseEditorPage & editor components', () => {
       });
       fireEvent.click(screen.getByRole('link', { name: /Back to /i }));
       const saveDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
-      fireEvent.click(within(saveDialog).getByRole('button', { name: /Save & Leave/i }));
+      fireEvent.click(within(saveDialog).getByRole('button', { name: /Save and leave/i }));
 
       expect(screen.getByTestId('course-view-destination')).toBeInTheDocument();
       expect(screen.queryByText(/404 — Page Not Found/i)).not.toBeInTheDocument();
@@ -2649,7 +2650,7 @@ describe('CourseEditorPage & editor components', () => {
       });
       fireEvent.click(screen.getByRole('link', { name: /Back to /i }));
       const renameDialog = screen.getByRole('dialog', { name: /Unsaved changes/i });
-      fireEvent.click(within(renameDialog).getByRole('button', { name: /Save & Leave/i }));
+      fireEvent.click(within(renameDialog).getByRole('button', { name: /Save and leave/i }));
 
       expect(screen.getByTestId('course-view-destination')).toBeInTheDocument();
       expect(screen.queryByText(/404 — Page Not Found/i)).not.toBeInTheDocument();
@@ -2767,11 +2768,10 @@ describe('CourseEditorPage & editor components', () => {
 
     const keepBtn = within(dialog).getByRole('button', { name: 'Keep Editing' });
     const discardBtn = within(dialog).getByRole('button', { name: 'Discard Edits' });
-    const saveBtn = within(dialog).getByRole('button', { name: 'Save & Leave' });
+    const saveBtn = within(dialog).getByRole('button', { name: /Save and leave/i });
     expect(keepBtn.parentElement).toHaveClass('gap-1.5', 'sm:gap-2');
-    for (const btn of [keepBtn, discardBtn, saveBtn]) {
-      expect(btn).toHaveClass('whitespace-nowrap', 'max-sm:px-2', 'max-sm:text-[11px]');
-    }
-    expect(saveBtn).toHaveClass('max-sm:gap-1');
+    expect(keepBtn).toBeInTheDocument();
+    expect(discardBtn).toBeInTheDocument();
+    expect(saveBtn).toHaveTextContent('Save');
   });
 });

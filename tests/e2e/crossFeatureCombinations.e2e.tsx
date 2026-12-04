@@ -499,7 +499,7 @@ describe('Tier 3: Cross-Feature Pairwise Combinations', () => {
 
     // Dirty editor guard intercepts
     const unsavedDialog = await screen.findByRole('dialog', { name: 'Unsaved changes' });
-    fireEvent.click(within(unsavedDialog).getByRole('button', { name: /Save & Leave/i }));
+    fireEvent.click(within(unsavedDialog).getByRole('button', { name: /Save and leave/i }));
 
     // Lands in GUIDE101 with target lesson drawer open
     const drawer = await screen.findByRole(

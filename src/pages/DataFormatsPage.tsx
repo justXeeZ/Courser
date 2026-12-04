@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { FileJson } from 'lucide-react';
+import { ArrowLeft, FileJson } from 'lucide-react';
 import {
   AssessmentJsonSection,
   CourseJsonSection,
@@ -21,9 +21,10 @@ export function DataFormatsPage() {
         <div className="space-y-4 border-b border-[var(--border-subtle)] pb-6">
           <Link
             to="/"
-            className="link-dotted inline-flex items-center rounded-md text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
+            className="link-dotted inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
           >
-            ← Back to Catalog
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            Back to Catalog
           </Link>
 
           <div className="flex flex-wrap items-start justify-between gap-4">

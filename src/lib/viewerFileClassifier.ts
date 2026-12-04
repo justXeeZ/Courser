@@ -32,6 +32,7 @@ const VIDEO_EXT_MIME: Record<string, string> = {
   '.webm': 'video/webm',
   '.mov': 'video/quicktime',
   '.m4v': 'video/x-m4v',
+  '.ogv': 'video/ogg',
 };
 
 const AUDIO_EXT_MIME: Record<string, string> = {
@@ -39,6 +40,11 @@ const AUDIO_EXT_MIME: Record<string, string> = {
   '.wav': 'audio/wav',
   '.m4a': 'audio/mp4',
   '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.aac': 'audio/aac',
+  '.flac': 'audio/flac',
+  '.weba': 'audio/webm',
 };
 
 const IMAGE_EXT_MIME: Record<string, string> = {
@@ -87,9 +93,10 @@ export function classifyStoredFile(
     return {
       category: 'video',
       effectiveMime:
-        normalizedMime && normalizedMime !== 'application/octet-stream'
+        VIDEO_EXT_MIME[ext] ??
+        (normalizedMime && normalizedMime !== 'application/octet-stream'
           ? normalizedMime
-          : (VIDEO_EXT_MIME[ext] ?? 'video/mp4'),
+          : 'video/mp4'),
     };
   }
 
@@ -97,9 +104,10 @@ export function classifyStoredFile(
     return {
       category: 'audio',
       effectiveMime:
-        normalizedMime && normalizedMime !== 'application/octet-stream'
+        AUDIO_EXT_MIME[ext] ??
+        (normalizedMime && normalizedMime !== 'application/octet-stream'
           ? normalizedMime
-          : (AUDIO_EXT_MIME[ext] ?? 'audio/mpeg'),
+          : 'audio/mpeg'),
     };
   }
 

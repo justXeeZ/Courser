@@ -71,26 +71,26 @@ _[I] Issue · [C] Change · [B] Bug · [A] Add · [Q] Question to agent_
 ~~- [A] Add custom **global scrollbars** across major browsers to replace default browser scrollbars and maintain design cohesion.~~
 
 ### Batch 1 — Material Viewer Playback & PDF Loading Bugs *(Model: Hydrogen — High)*
-- [B] Fix playback failures in the material viewer for `.m4a` and other common audio formats, as well as audio-only `.mp4` files that currently fail to play.
+~~- [B] Fix playback failures in the material viewer for `.m4a` and other common audio formats, as well as audio-only `.mp4` files that currently fail to play.~~
 - [B] Investigate and fix why many PDFs fail to load inside the in-app material viewer (that currently uses the browser's native pdf viewer) even though the exact same PDF files open normally when viewed directly in the browser's native PDF viewer.
 
-### Batch 2 — Material Viewer Player UI Cohesion *(Model: Hydrogen — High)*
-- [C][A] Redesign the **material viewer video and audio players** for visual and functional cohesion:
-  1. **Video player:** Unify the currently fragmented controls (in-player controls, external speed controls, and scattered keyboard shortcut tooltips) into one clean, cohesive control layout that matches the app's design principles.
-  2. **Audio player:** Polish and unify the audio playback controls so they feel integrated and consistent with the rest of the viewer UI, and add an Audio visualizer. 
+~~### Batch 2 — Material Viewer Player UI Cohesion *(Model: Hydrogen — High)*~~
+~~- [C][A] Redesign the **material viewer video and audio players** for visual and functional cohesion:~~
+  ~~1. **Video player:** Unify the currently fragmented controls (in-player controls, external speed controls, and scattered keyboard shortcut tooltips) into one clean, cohesive control layout that matches the app's design principles.~~
+  ~~2. **Audio player:** Polish and unify the audio playback controls so they feel integrated and consistent with the rest of the viewer UI, and add an Audio visualizer.~~
 
-### Batch 3 — UI Polish, Layout & Conditional Controls *(Model: Hydrogen — Medium)*
-- [I][Q] Fix the quick visual flicker when hovering over the **"Data Formats"** link. Answer briefly: are multiple hover triggers or styles competing on this link?
-- [I] Unify the arrow icon design across the **"All Courses"** link, the **"Data Formats"** link, and the **"All Courses"** back link on the Data Formats page so they match consistently.
-- [C] Adjust the **light-mode** color of the `"Course"` material category to a clearer orange so it no longer looks reddish or competes visually with `"Playlist"` red (keep its current dark-mode orange untouched).
-- [I] In **mobile view**, unify the spacing between buttons inside the collapsible toolbar—currently the gaps between tool buttons are too tight compared to the gap between the bookmark button and the collapse/expand button. Match all toolbar button gaps to that wider bookmark-to-collapse spacing.
-- [C] Hide or omit the **"Include uploaded material"** checkbox whenever there are no uploaded materials available.
-- [I][Q] buttons text in "Unsaved changes
-" modal in mobile view is small compared to other modals button text in mobile view. this behaviour shouldn't happen because these buttons should be a shared reusable component, investigate the truthness of this assumption. is there a specific change concerning this specific modal?
-- [C] Fix the misleading text in the **exam assessment modal** regarding disabling hints and checking answers "until" submission so it accurately reflects the actual exam behavior.
-- [C] Refine the **Upload** state layout of the added material edit container for both desktop and mobile views:
-  1. **Desktop view:** Move the `"Expected for [category]: ..."` file-format tip inside the `"Drag & drop a file here, or choose from your computer"` container—use your design experience to place it somewhere natural that doesn't feel out of place.
-  2. **Mobile view:** Figure out a cleaner alternative layout for the bottom section of the added material edit container so the controls and file-format tip feel balanced and cohesive.
+~~### Batch 3 — UI Polish, Layout & Conditional Controls *(Model: Hydrogen — Medium)*~~
+~~- [I][Q] Fix the quick visual flicker when hovering over the **"Data Formats"** link. Answer briefly: are multiple hover triggers or styles competing on this link?~~
+~~- [I] Unify the arrow icon design across the **"All Courses"** link, the **"Data Formats"** link, and the **"All Courses"** back link on the Data Formats page so they match consistently.~~
+~~- [C] Adjust the **light-mode** color of the `"Course"` material category to a clearer orange so it no longer looks reddish or competes visually with `"Playlist"` red (keep its current dark-mode orange untouched).~~
+~~- [I] In **mobile view**, unify the spacing between buttons inside the collapsible toolbar—currently the gaps between tool buttons are too tight compared to the gap between the bookmark button and the collapse/expand button. Match all toolbar button gaps to that wider bookmark-to-collapse spacing.~~
+~~- [C] Hide or omit the **"Include uploaded material"** checkbox whenever there are no uploaded materials available.~~
+~~- [I][Q] buttons text in "Unsaved changes~~
+~~" modal in mobile view is small compared to other modals button text in mobile view. this behaviour shouldn't happen because these buttons should be a shared reusable component, investigate the truthness of this assumption. is there a specific change concerning this specific modal?~~
+~~- [C] Fix the misleading text in the **exam assessment modal** regarding disabling hints and checking answers "until" submission so it accurately reflects the actual exam behavior.~~
+~~- [C] Refine the **Upload** state layout of the added material edit container for both desktop and mobile views:~~
+  ~~1. **Desktop view:** Move the `"Expected for [category]: ..."` file-format tip inside the `"Drag & drop a file here, or choose from your computer"` container—use your design experience to place it somewhere natural that doesn't feel out of place.~~
+  ~~2. **Mobile view:** Figure out a cleaner alternative layout for the bottom section of the added material edit container so the controls and file-format tip feel balanced and cohesive.~~
 
 ### Batch 4 — Extensible Document Format Support *(Model: Neon Orchestrator — Medium)*
 - [A][Q] Add in-app viewing support for `.pptx`, `.docx`, and other common document formats through a general, extensible viewer architecture rather than brittle one-off special cases. **Plan first before coding:** since browsers do not render Office formats natively and this app is strictly local-first/offline, propose the cleanest extensible architecture (including bundle-size trade-offs and graceful fallbacks for unsupported formats) and wait for approval.

@@ -37,7 +37,7 @@ describe('ResourceBadge & MaterialList', () => {
     );
 
     expect(screen.getByText('Document')).toHaveClass('bg-sky-200');
-    expect(screen.getByText('Course')).toHaveClass('bg-orange-700');
+    expect(screen.getByText('Course')).toHaveClass('bg-orange-500');
     expect(screen.getByText('Textbook')).toHaveClass('bg-teal-700');
     expect(screen.getByText('Official')).toHaveClass('bg-blue-600');
     expect(screen.getByText('Slides')).toHaveClass('bg-amber-300');

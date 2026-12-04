@@ -397,9 +397,7 @@ describe('Tier 4: Real-World End-to-End Student & Instructor Workflows', () => {
     // 7. Export .course.zip with files
     fireEvent.click(screen.getByRole('button', { name: 'Export Course' }));
     const exportDialog = getTopDialog();
-    const includeCheckbox = within(exportDialog).getByRole('checkbox', {
-      name: 'Include uploaded files',
-    });
+    const includeCheckbox = await within(exportDialog).findByLabelText('Include uploaded files');
     expect(includeCheckbox).toBeChecked();
     await waitFor(() => {
       expect(within(exportDialog).getByText(/2 uploaded files \(/i)).toBeInTheDocument();
@@ -920,7 +918,7 @@ describe('Tier 4: Real-World End-to-End Student & Instructor Workflows', () => {
 
     // Dirty editor guard modal intercepts navigation
     const unsavedDialog = screen.getByRole('dialog', { name: 'Unsaved changes' });
-    fireEvent.click(within(unsavedDialog).getByRole('button', { name: 'Save & Leave' }));
+    fireEvent.click(within(unsavedDialog).getByRole('button', { name: /Save and leave/i }));
 
     // Lands directly in GUIDE101 lesson drawer & persisted edited DEMO201 title
     expect(

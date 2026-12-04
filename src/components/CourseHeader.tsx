@@ -67,7 +67,7 @@ export function CourseHeader({
             {/* Extra action controls: horizontally reveal to the left of mobile toggle */}
             <div
               id="course-header-extra-actions"
-              className={`flex items-center justify-end gap-0.5 transition-all duration-300 ease-out max-sm:py-1.5 max-sm:-my-1.5 sm:pointer-events-auto sm:visible sm:max-w-none sm:gap-1.5 sm:overflow-visible sm:opacity-100 ${
+              className={`flex items-center justify-end gap-1 transition-all duration-300 ease-out max-sm:py-1.5 max-sm:-my-1.5 sm:pointer-events-auto sm:visible sm:max-w-none sm:gap-1.5 sm:overflow-visible sm:opacity-100 ${
                 actionsExpanded
                   ? 'pointer-events-auto visible max-w-48 overflow-x-clip opacity-100'
                   : 'pointer-events-none invisible max-w-0 overflow-x-clip opacity-0'
@@ -159,20 +159,30 @@ export function CourseHeader({
               />
             </Button>
 
-            {/* Bookmark icon button (always visible) */}
-            <button
-              type="button"
-              onClick={onToggleBookmark}
-              title={bookmarked ? 'Remove from bookmarks' : 'Bookmark course'}
-              aria-label={bookmarked ? 'Remove from bookmarks' : 'Bookmark course'}
-              className={`${TOUCH_TARGET_44_CLASS} inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2 ${
-                bookmarked
-                  ? 'border-[var(--recommended-border)] bg-[var(--accent-purple-soft-bg)] text-[var(--accent-purple)]'
-                  : 'border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+            {/* Bookmark icon button (always visible on desktop; slides away when mobile tray expands) */}
+            <div
+              inert={actionsExpanded || undefined}
+              aria-hidden={actionsExpanded || undefined}
+              className={`shrink-0 transition-all duration-300 ease-out max-sm:overflow-x-clip sm:w-8 sm:opacity-100 sm:visible sm:pointer-events-auto sm:ml-0 ${
+                actionsExpanded
+                  ? 'max-sm:w-0 max-sm:-ml-1 max-sm:opacity-0 max-sm:pointer-events-none max-sm:invisible'
+                  : 'max-sm:w-8 max-sm:opacity-100'
               }`}
             >
-              <Bookmark className="h-4 w-4" fill={bookmarked ? 'currentColor' : 'none'} />
-            </button>
+              <button
+                type="button"
+                onClick={onToggleBookmark}
+                title={bookmarked ? 'Remove from bookmarks' : 'Bookmark course'}
+                aria-label={bookmarked ? 'Remove from bookmarks' : 'Bookmark course'}
+                className={`${TOUCH_TARGET_44_CLASS} inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] focus-visible:ring-offset-2 ${
+                  bookmarked
+                    ? 'border-[var(--recommended-border)] bg-[var(--accent-purple-soft-bg)] text-[var(--accent-purple)]'
+                    : 'border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Bookmark className="h-4 w-4" fill={bookmarked ? 'currentColor' : 'none'} />
+              </button>
+            </div>
           </div>
         </div>
 

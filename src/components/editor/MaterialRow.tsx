@@ -116,7 +116,7 @@ export function MaterialRow({
 
         <div
           data-testid="material-source-row"
-          className="order-4 flex w-full items-center gap-1.5 sm:contents"
+          className="order-4 flex w-full flex-wrap items-center gap-1.5 sm:contents"
         >
           <div
             role="group"
@@ -156,6 +156,8 @@ export function MaterialRow({
           {mode === 'upload' && (
             <MaterialUploadDropzone
               res={res}
+              kind={res.kind}
+              expectedHint={expectedHint}
               isDragging={isDragging}
               onDragStartOver={onDragStartOver}
               onDragLeave={onDragLeave}

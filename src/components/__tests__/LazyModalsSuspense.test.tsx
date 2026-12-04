@@ -244,13 +244,15 @@ describe('Lazy modal immediate-input commit race regression (React.lazy + Suspen
     const dialog = await screen.findByRole('dialog', { name: 'Lecture Video' }, { timeout: 5000 });
     const scope = within(dialog);
 
-    const speedBtn = scope.getByRole('button', { name: '1.5x' });
-    fireEvent.click(speedBtn);
+    const speedMenuBtn = scope.getByRole('button', { name: /Playback speed/i });
+    fireEvent.click(speedMenuBtn);
+    const speedOption = scope.getByRole('menuitemradio', { name: '1.5x' });
+    fireEvent.click(speedOption);
 
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
 
-    expect(scope.getByRole('button', { name: '1.5x' })).toHaveAttribute('aria-pressed', 'true');
+    expect(scope.getByRole('button', { name: /Playback speed 1\.5x/i })).toBeInTheDocument();
   });
 });

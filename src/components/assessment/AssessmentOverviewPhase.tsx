@@ -85,8 +85,10 @@ export function AssessmentOverviewPhase({
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-inset)] p-4 text-xs text-[var(--text-secondary)]">
             {isExam ? (
               <p>
-                Exam mode: hints and instant answer checking are disabled until submission.
-                You can flag questions for review and jump between questions before submitting.
+                Exam mode: hints and per-question answer checking are not available. Your answers
+                are graded only after you submit, and correct answers and explanations are shown
+                in your results. You can flag questions for review and jump between questions before
+                submitting.
                 {assessment.timeLimitMinutes
                   ? ' The timer starts when you click Start Exam.'
                   : ''}

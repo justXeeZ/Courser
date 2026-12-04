@@ -108,7 +108,7 @@ describe('CourseHeader', () => {
     expect(tray.parentElement?.parentElement).toHaveClass('flex-nowrap');
     expect(tray).toHaveClass(
       'justify-end',
-      'gap-0.5',
+      'gap-1',
       'max-w-48',
       'visible',
       'overflow-x-clip',
@@ -136,5 +136,36 @@ describe('CourseHeader', () => {
     expect(checklistTab).toHaveAttribute('aria-selected', 'false');
     fireEvent.click(checklistTab);
     expect(onChangeTab).toHaveBeenCalledWith('checklist');
+  });
+
+  it('hides bookmark wrapper with inert and aria-hidden when mobile actions expand and restores on collapse', () => {
+    render(
+      <MemoryRouter>
+        <CourseHeader
+          course={course}
+          bookmarked={false}
+          activeTab="tree"
+          onToggleBookmark={vi.fn()}
+          onDownloadSvg={vi.fn()}
+          onOpenBackup={vi.fn()}
+          onOpenExport={vi.fn()}
+          onRequestDelete={vi.fn()}
+          onChangeTab={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+
+    const bookmarkBtn = screen.getByRole('button', { name: 'Bookmark course' });
+    const wrapper = bookmarkBtn.parentElement as HTMLElement;
+    expect(wrapper).not.toHaveAttribute('inert');
+    expect(wrapper).not.toHaveAttribute('aria-hidden');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand course actions' }));
+    expect(wrapper).toHaveAttribute('inert');
+    expect(wrapper).toHaveAttribute('aria-hidden', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse course actions' }));
+    expect(wrapper).not.toHaveAttribute('inert');
+    expect(wrapper).not.toHaveAttribute('aria-hidden');
   });
 });

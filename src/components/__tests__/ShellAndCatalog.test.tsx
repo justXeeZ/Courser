@@ -180,7 +180,7 @@ describe('CatalogPage & CourseCard', () => {
     expect(screen.getByText('Year 2 · 1st Semester')).toBeInTheDocument();
 
     const footerLink = screen.getByRole('link', {
-      name: /Data formats →/i,
+      name: /Data formats/i,
     });
     expect(footerLink).toHaveAttribute('href', '/docs/data-formats');
 
@@ -503,6 +503,14 @@ describe('SearchModal, ExportCourseDialog, DrawerShell, and ProgressStrip Light/
     for (const pill of within(stripEl).getAllByRole('button', { pressed: false })) {
       expect(pill).toHaveClass('max-sm:after:h-[44px]', 'max-sm:after:w-[44px]');
     }
+  });
+
+  it('hides the Include uploaded files checkbox and exports .course.json when a course has no uploads', () => {
+    render(<ExportCourseDialog open={true} course={COURSES[0]} onClose={vi.fn()} />);
+
+    const dialog = screen.getByRole('dialog', { name: 'Export Course' });
+    expect(within(dialog).queryByLabelText('Include uploaded files')).not.toBeInTheDocument();
+    expect(within(dialog).getByText(`${COURSES[0].slug}.course.json`)).toBeInTheDocument();
   });
 });
 

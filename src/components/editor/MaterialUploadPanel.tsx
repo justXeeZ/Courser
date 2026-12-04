@@ -9,6 +9,8 @@ import type { LessonResource, ResourceKind } from '@/types/course';
 
 interface MaterialUploadDropzoneProps {
   res: LessonResource;
+  kind: ResourceKind;
+  expectedHint: string;
   isDragging: boolean;
   onDragStartOver: () => void;
   onDragLeave: () => void;
@@ -19,6 +21,8 @@ interface MaterialUploadDropzoneProps {
 
 export function MaterialUploadDropzone({
   res,
+  kind,
+  expectedHint,
   isDragging,
   onDragStartOver,
   onDragLeave,
@@ -55,7 +59,7 @@ export function MaterialUploadDropzone({
       }}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
-      className={`flex min-w-0 flex-1 items-center justify-end gap-1.5 rounded-md transition-colors sm:order-5 sm:w-full sm:basis-full sm:flex-col sm:justify-center sm:border sm:border-dashed sm:px-3 sm:py-3 sm:text-center ${
+      className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-md transition-colors max-sm:basis-full max-sm:flex-col max-sm:items-center max-sm:justify-center max-sm:gap-1.5 max-sm:rounded-md max-sm:border max-sm:border-dashed max-sm:border-[var(--border-strong)] max-sm:bg-[var(--surface-inset)] max-sm:px-3 max-sm:py-2.5 max-sm:text-center sm:order-5 sm:w-full sm:basis-full sm:flex-col sm:justify-center sm:border sm:border-dashed sm:px-3 sm:py-3 sm:text-center ${
         isDragging
           ? 'sm:border-[var(--border-focus)] sm:bg-[var(--surface-hover)]'
           : 'sm:border-[var(--border-strong)] sm:bg-[var(--surface-inset)]'
@@ -86,6 +90,10 @@ export function MaterialUploadDropzone({
           }}
         />
       </label>
+      <p className="text-[11px] text-[var(--text-muted)]">
+        Expected for <strong className="font-medium text-[var(--text-secondary)]">{kind}</strong>:{' '}
+        <code className="font-mono">{expectedHint}</code>
+      </p>
     </div>
   );
 }
@@ -107,11 +115,13 @@ export function MaterialUploadPanel({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-        <span>
-          Expected for{' '}
-          <strong className="font-medium text-[var(--text-secondary)]">{res.kind}</strong>:{' '}
-          <code className="font-mono">{expectedHint}</code>
-        </span>
+        {res.file && (
+          <span>
+            Expected for{' '}
+            <strong className="font-medium text-[var(--text-secondary)]">{res.kind}</strong>:{' '}
+            <code className="font-mono">{expectedHint}</code>
+          </span>
+        )}
 
         {feedback.autoSuggested && suggestedKind && (
           <span className="inline-flex items-center gap-1 rounded border border-[var(--status-info-border)]/40 bg-[var(--status-info-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-info-text)]">

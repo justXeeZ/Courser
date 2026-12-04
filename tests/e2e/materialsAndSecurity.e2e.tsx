@@ -135,7 +135,8 @@ describe('Area A3 — Tier 1: Material Viewer, R2 Leaving-App Modal & Uploads', 
     );
     const audioEl = audioDialog.querySelector('audio');
     expect(audioEl).not.toBeNull();
-    expect(audioEl).toHaveAttribute('controls');
+    expect(audioEl).not.toHaveAttribute('controls');
+    expect(within(audioDialog).getByRole('slider', { name: 'Seek' })).toBeInTheDocument();
     expect(audioEl).toHaveAttribute(
       'src',
       'https://interactive-examples.mdn.mozilla.net/media/cc0-audio/t-rex-roar.mp3'
@@ -219,9 +220,10 @@ describe('Area A3 — Tier 1: Material Viewer, R2 Leaving-App Modal & Uploads', 
     });
     const videoEl = mp4Dialog.querySelector('video');
     expect(videoEl).not.toBeNull();
-    expect(videoEl).toHaveAttribute('controls');
+    expect(videoEl).not.toHaveAttribute('controls');
     expect(videoEl).toHaveAttribute('src', 'https://example.edu/lecture.mp4');
-    expect(within(mp4Dialog).getByRole('button', { name: '1.5x' })).toBeInTheDocument();
+    fireEvent.click(within(mp4Dialog).getByRole('button', { name: /Playback speed/i }));
+    expect(within(mp4Dialog).getByRole('menuitemradio', { name: '1.5x' })).toBeInTheDocument();
     fireEvent.click(within(mp4Dialog).getByRole('button', { name: 'Close viewer' }));
 
     // Direct Image ([SEC-008] referrerPolicy="no-referrer")
@@ -338,7 +340,8 @@ describe('Area A3 — Tier 1: Material Viewer, R2 Leaving-App Modal & Uploads', 
     await waitFor(() => {
       const audioEl = mp3Dialog.querySelector('audio');
       expect(audioEl).not.toBeNull();
-      expect(audioEl).toHaveAttribute('controls');
+      expect(audioEl).not.toHaveAttribute('controls');
+      expect(within(mp3Dialog).getByRole('slider', { name: 'Seek' })).toBeInTheDocument();
       expect(audioEl?.getAttribute('src') ?? '').toMatch(/^blob:/);
     });
     fireEvent.click(within(mp3Dialog).getByRole('button', { name: 'Close viewer' }));
